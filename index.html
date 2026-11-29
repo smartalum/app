@@ -1007,7 +1007,12 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   const accRows = [];
   for (const item of effectiveAccessoryRows(sec, accOriginChoice, optionalSelected)) {
     const qty = calcQty(item, ctx);
-    const price = toF(item.price);
+    let price = toF(item.price);
+    // صنف بالكجم وسعره متسجل صفر: يتحاسب بسعر كيلو الألومنيوم الفعلي لنفس الشغلانة بدل ما يتحاسب ببلاش
+    // (نفس البرنامج بالظبط)
+    if (price <= 0 && item.unit === "كجم" && pricing.mode !== "meter") {
+      price = priceKg;
+    }
     const total = qty * price;
     totalAcc += total;
     accRows.push({name: item.name, qty, price, total, origin: item.origin || "", unit: item.unit || ""});

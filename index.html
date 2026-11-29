@@ -815,6 +815,14 @@ function calcQty(item, ctx) {
   if (divisor && !formulaAlreadyDivided(item.qty_formula, divisor)) {
     qty = qty / divisor;
   }
+  // إكسسوار بالكجم وله "وزن المتر كجم" مسجل: ناتج المعادلة طول بالسنتيمتر، نحوّله لمتر (÷100)
+  // ونضربه في وزن المتر عشان نطلع الوزن الفعلي بالكيلو (نفس منطق البرنامج بالظبط)
+  if ((item.unit || "") === "كجم") {
+    const wPerM = toF(item.weight_per_m);
+    if (wPerM > 0) {
+      qty = (qty / 100) * wPerM;
+    }
+  }
   return qty;
 }
 

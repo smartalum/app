@@ -14,7 +14,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ورشتي">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script>
 // أداة تشخيص مؤقتة: لو فتحت الرابط وضايف ?debug=1 في الآخر، هيظهرلك زرار كونسول عايم على الشاشة
@@ -150,6 +149,10 @@ if (location.search.indexOf("debug=1") !== -1) {
   .stock-item-tag-danger { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
   .stock-item-tag-warn { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
   .stock-alert-more { font-size: 11px; color: #9ca3af; text-align: center; margin-top: 6px; }
+  .stock-alert-more-btn { font-size: 12px; font-weight: 700; color: #b91c1c; text-align: center; margin-top: 6px;
+    width: 100%; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 7px; cursor: pointer;
+    font-family: 'Cairo', Tahoma, Arial, sans-serif; }
+  .stock-alert-more-btn:active { transform: scale(.98); }
 
   /* إكسسوارات اختيارية في شاشة المقايسة - زرار يفتح قائمة منسدلة (موديال) بدل مربعات ظاهرة كلها */
   .opt-acc-title { font-size: 13px; font-weight: 800; color: #0f766e; margin: 10px 0 6px; }
@@ -257,13 +260,13 @@ if (location.search.indexOf("debug=1") !== -1) {
     </div>
 
     <div id="stockAlertRestoreBar" class="stock-restore-bar hidden">
-      <button id="stockAlertRestoreBtn" class="stock-restore-btn" type="button"><i class="fa-solid fa-bell"></i> إظهار تنبيه المخزون</button>
+      <button id="stockAlertRestoreBtn" class="stock-restore-btn" type="button"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" style="vertical-align:-0.15em"><path d="M12 2a1 1 0 0 1 1 1v1.07A7.002 7.002 0 0 1 19 11v4.586l1.707 1.707A1 1 0 0 1 20 19H4a1 1 0 0 1-.707-1.707L5 15.586V11a7.002 7.002 0 0 1 6-6.93V3a1 1 0 0 1 1-1zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/></svg> إظهار تنبيه المخزون</button>
     </div>
 
     <div id="stockAlertBanner" class="stock-alert-box hidden">
       <div class="stock-alert-headerbar">
         <div class="stock-alert-headclick" id="stockAlertHeadClick">
-          <div class="stock-alert-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+          <div class="stock-alert-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor"><path d="M12 2 1 21h22L12 2zm0 6a1 1 0 0 1 1 1v5a1 1 0 1 1-2 0V9a1 1 0 0 1 1-1zm0 9.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/></svg></div>
           <div>
             <div class="stock-alert-title-row">
               <span class="stock-alert-title">تنبيه النفاذ وإعادة الطلب</span>
@@ -273,8 +276,8 @@ if (location.search.indexOf("debug=1") !== -1) {
           </div>
         </div>
         <div class="stock-alert-ctrls">
-          <button class="stock-alert-ctrl-btn" id="stockAlertToggleBtn" type="button" title="فتح / إغلاق"><i id="stockChevron" class="fa-solid fa-chevron-down chevron-icon"></i></button>
-          <button class="stock-alert-ctrl-btn" id="stockAlertCloseBtn" type="button" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+          <button class="stock-alert-ctrl-btn" id="stockAlertToggleBtn" type="button" title="فتح / إغلاق"><svg id="stockChevron" class="chevron-icon" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button>
+          <button class="stock-alert-ctrl-btn" id="stockAlertCloseBtn" type="button" title="إغلاق"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
       </div>
       <div id="stockAlertContent" class="stock-alert-content">
@@ -286,7 +289,7 @@ if (location.search.indexOf("debug=1") !== -1) {
           <div class="stock-alert-section-title stock-warn-text"><span class="stock-dot stock-dot-amber"></span>أصناف قريبة من النفاذ</div>
           <div id="stockAlertLowList" class="stock-alert-list"></div>
         </div>
-        <div id="stockAlertMore" class="stock-alert-more hidden"></div>
+        <div id="stockAlertMore" class="stock-alert-more stock-alert-more-btn hidden" role="button" tabindex="0"></div>
       </div>
     </div>
 
@@ -562,6 +565,11 @@ if (location.search.indexOf("debug=1") !== -1) {
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
 <script>
+// أيقونات SVG مدمجة جوه الكود (مش محمّلة من نت خارجي زي Font Awesome اللي كانت متحطة قبل كده) -
+// عشان تفضل شغالة حتى من غير إنترنت، ومتبقاش مربعات فاضية لما التطبيق يفتح أوفلاين.
+const ICO_TRIANGLE_EXC = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" style="vertical-align:-0.15em"><path d="M12 2 1 21h22L12 2zm0 6a1 1 0 0 1 1 1v5a1 1 0 1 1-2 0V9a1 1 0 0 1 1-1zm0 9.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/></svg>';
+const ICO_CIRCLE_XMARK = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" style="vertical-align:-0.15em"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm3.54 13.54a1 1 0 0 1-1.41 0L12 13.41l-2.12 2.13a1 1 0 0 1-1.42-1.42L10.59 12 8.46 9.88a1 1 0 1 1 1.42-1.42L12 10.59l2.12-2.13a1 1 0 1 1 1.42 1.42L13.41 12l2.13 2.12a1 1 0 0 1 0 1.42z"/></svg>';
+
 // ---------------------------------------------------------------
 // تنبيهات الموبايل (Push Notifications عن طريق Firebase): بيانات المشروع دي عمومية وآمنة تتحط في كود
 // الصفحة (مش سر زي مفتاح السيرفر)، بتشتغل بس مع دعم المتصفح للتنبيهات (مش كل الموبايلات بتدعمها، زي آيفون
@@ -1305,7 +1313,7 @@ function renderStockAlertItem(o) {
     '<div class="stock-item-right">' +
       '<span class="stock-item-balance">الرصيد: ' + fmt(o.qty) + ' ' + escapeHtml(o.unit || "") + '</span>' +
       '<span class="stock-item-tag ' + (danger ? "stock-item-tag-danger" : "stock-item-tag-warn") + '">' +
-        '<i class="fa-solid ' + (danger ? "fa-circle-xmark" : "fa-triangle-exclamation") + '"></i> ' +
+        (danger ? ICO_CIRCLE_XMARK : ICO_TRIANGLE_EXC) + ' ' +
         (danger ? "خلص" : "قَرّب يخلص") +
       '</span>' +
     '</div>';
@@ -1340,36 +1348,62 @@ function checkStockAlerts(snap) {
   document.getElementById("stockAlertCount").textContent = total;
 
   const limit = 8;
+  _stockAlertAllOut = outItems;
+  _stockAlertAllLow = lowItems;
+  _stockAlertExpanded = false;
+
   const outSection = document.getElementById("stockAlertOutSection");
-  const outList = document.getElementById("stockAlertOutList");
-  outList.innerHTML = "";
   if (outItems.length) {
     document.getElementById("stockAlertOutTitle").textContent = "أصناف انتهت من المخزون (0 رصيد)";
-    outItems.slice(0, limit).forEach(o => outList.appendChild(renderStockAlertItem(Object.assign({}, o, { out: true }))));
     outSection.classList.remove("hidden");
   } else {
     outSection.classList.add("hidden");
   }
 
   const lowSection = document.getElementById("stockAlertLowSection");
-  const lowList = document.getElementById("stockAlertLowList");
-  lowList.innerHTML = "";
   if (lowItems.length) {
-    lowItems.slice(0, limit).forEach(o => lowList.appendChild(renderStockAlertItem(Object.assign({}, o, { out: false }))));
     lowSection.classList.remove("hidden");
   } else {
     lowSection.classList.add("hidden");
   }
 
-  const moreEl = document.getElementById("stockAlertMore");
-  const extra = total - Math.min(outItems.length, limit) - Math.min(lowItems.length, limit);
-  if (extra > 0) { moreEl.textContent = "...وكمان " + extra + " صنف تاني"; moreEl.classList.remove("hidden"); }
-  else { moreEl.classList.add("hidden"); }
+  renderStockAlertLists(limit);
 
   banner.dataset.sig = sig;
   banner.classList.remove("hidden");
   restoreBar.classList.add("hidden");
 }
+
+// بيرسم قائمتي "خلصت" و"قربت تخلص" - بحد أقصى limit صنف في كل واحدة (أو كلهم لو limit = null بعد الضغط على "وكمان...")
+let _stockAlertAllOut = [], _stockAlertAllLow = [], _stockAlertExpanded = false;
+function renderStockAlertLists(limit) {
+  const outList = document.getElementById("stockAlertOutList");
+  outList.innerHTML = "";
+  (limit ? _stockAlertAllOut.slice(0, limit) : _stockAlertAllOut)
+    .forEach(o => outList.appendChild(renderStockAlertItem(Object.assign({}, o, { out: true }))));
+
+  const lowList = document.getElementById("stockAlertLowList");
+  lowList.innerHTML = "";
+  (limit ? _stockAlertAllLow.slice(0, limit) : _stockAlertAllLow)
+    .forEach(o => lowList.appendChild(renderStockAlertItem(Object.assign({}, o, { out: false }))));
+
+  const moreEl = document.getElementById("stockAlertMore");
+  const shown = limit ? Math.min(_stockAlertAllOut.length, limit) + Math.min(_stockAlertAllLow.length, limit)
+                      : _stockAlertAllOut.length + _stockAlertAllLow.length;
+  const extra = (_stockAlertAllOut.length + _stockAlertAllLow.length) - shown;
+  if (extra > 0) {
+    moreEl.textContent = "...وكمان " + extra + " صنف تاني (اضغط هنا)";
+    moreEl.classList.remove("hidden");
+  } else {
+    moreEl.classList.add("hidden");
+  }
+}
+
+function expandStockAlertMore() {
+  _stockAlertExpanded = true;
+  renderStockAlertLists(null);
+}
+document.getElementById("stockAlertMore").addEventListener("click", expandStockAlertMore);
 
 function toggleStockAlertBox() {
   const content = document.getElementById("stockAlertContent");
@@ -1497,8 +1531,8 @@ function updateAdminStockCurrentQty() {
   if (!o) { txt.textContent = ""; return; }
   const qty = toF(o.dataset.qty), min = toF(o.dataset.min);
   let tag = "";
-  if (qty <= 0) { txt.classList.add("stock-qty-danger"); tag = ' <i class="fa-solid fa-circle-xmark"></i> خلص'; }
-  else if (min > 0 && qty <= min) { txt.classList.add("stock-qty-warn"); tag = ' <i class="fa-solid fa-triangle-exclamation"></i> قَرّب يخلص'; }
+  if (qty <= 0) { txt.classList.add("stock-qty-danger"); tag = ' ' + ICO_CIRCLE_XMARK + ' خلص'; }
+  else if (min > 0 && qty <= min) { txt.classList.add("stock-qty-warn"); tag = ' ' + ICO_TRIANGLE_EXC + ' قَرّب يخلص'; }
   txt.innerHTML = "الرصيد الحالي (آخر مزامنة): " + fmt(qty) + " " + escapeHtml(o.dataset.unit || "") + tag;
 }
 

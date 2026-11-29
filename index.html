@@ -124,9 +124,9 @@ if (location.search.indexOf("debug=1") !== -1) {
   .chevron-icon { transition: transform .3s ease; display: inline-block; }
   .chevron-icon.rotated { transform: rotate(180deg); }
 
-  .stock-alert-content { padding: 0 14px 14px; max-height: 2000px; opacity: 1; overflow: hidden;
-    transition: max-height .35s ease, opacity .25s ease, padding .25s ease; }
-  .stock-alert-content.collapsed { max-height: 0 !important; opacity: 0; padding-top: 0 !important; padding-bottom: 0 !important; }
+  .stock-alert-content { padding: 0 14px 14px; max-height: 60vh; opacity: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain; transition: max-height .35s ease, opacity .25s ease, padding .25s ease; }
+  .stock-alert-content.collapsed { max-height: 0 !important; opacity: 0; overflow: hidden; padding-top: 0 !important; padding-bottom: 0 !important; }
   .stock-alert-section { margin-top: 10px; }
   .stock-alert-section-title { font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
   .stock-danger-text { color: #991b1b; }

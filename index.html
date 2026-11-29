@@ -2266,6 +2266,7 @@ function renderJobs(jobs) {
         <span class="status-pill ${statusClass(j.status)}">${j.status}</span>
       </div>
       <div class="muted">#${shortJobRef(j.job_id)}${j.phone ? " - " + j.phone : ""}${j.source === "موبايل" ? " - 📱 من الموبايل" : ""}</div>
+      ${j.summary ? '<div class="muted">' + j.summary + '</div>' : ""}
       ${j.total !== null && j.total !== undefined ? '<div class="muted">الإجمالي: ' + fmtMoney(j.total) + ' ج' + (j.remaining ? " (متبقي " + fmtMoney(j.remaining) + " ج)" : "") + '</div>' : ""}
       <div class="muted">${j.time}</div>
     </div>

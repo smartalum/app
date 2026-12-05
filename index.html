@@ -83,6 +83,7 @@ if (location.search.indexOf("debug=1") !== -1) {
   .tabbtn.active { background: #1e3a8a; color: #fff; }
   .badge { position: absolute; top: -6px; left: -6px; background: #dc2626; color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: flex; align-items: center; justify-content: center; }
   .job-item { background: #fff; border: 1px solid #e5e7eb; border-right: 4px solid #d1d5db; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  #jobsList { max-height: 420px; overflow-y: auto; }
   .job-item.status-border-عرض { border-right-color: #d97706; }
   .job-item.status-border-تم-الاتفاق { border-right-color: #2563eb; }
   .job-item.status-border-تحت-التنفيذ { border-right-color: #4338ca; }
@@ -443,6 +444,7 @@ if (location.search.indexOf("debug=1") !== -1) {
         </div>
         <div id="jobsList" style="margin-top:10px;"></div>
         <p class="muted" id="jobsEmpty">مفيش شغلانات لسه.</p>
+        <button type="button" id="jobsMoreBtn" class="btn-sm btn-gray hidden" style="width:100%; margin-top:8px;">عرض 5 كمان ⬇️</button>
       </div>
 
       <div class="card">
@@ -2319,6 +2321,10 @@ document.getElementById("logoutBtn").addEventListener("click", () => {
 applyAuthGate();
 
 document.getElementById("refreshTrackBtn").addEventListener("click", () => loadOverview());
+document.getElementById("jobsMoreBtn").addEventListener("click", () => {
+  visibleJobsCount += 5;
+  renderJobs();
+});
 document.getElementById("actRangeSelect").addEventListener("change", () => loadOverview());
 document.getElementById("actTypeSelect").addEventListener("change", () => renderActivity(lastActivityRows));
 
@@ -2363,12 +2369,19 @@ function moneyBadgeHtml(j) {
   return '<span class="paid-val">✓ متحصّل بالكامل</span>';
 }
 
+let lastJobsRows = [];
+let visibleJobsCount = 5;
+
 function renderJobs(jobs) {
+  if (jobs !== undefined) lastJobsRows = jobs || [];
   const list = document.getElementById("jobsList");
   const empty = document.getElementById("jobsEmpty");
-  if (!jobs || !jobs.length) { list.innerHTML = ""; empty.style.display = "block"; return; }
+  const moreBtn = document.getElementById("jobsMoreBtn");
+  if (!lastJobsRows.length) { list.innerHTML = ""; empty.style.display = "block"; moreBtn.classList.add("hidden"); return; }
   empty.style.display = "none";
-  list.innerHTML = jobs.map(j => `
+  const shownJobs = lastJobsRows.slice(0, visibleJobsCount);
+  moreBtn.classList.toggle("hidden", visibleJobsCount >= lastJobsRows.length);
+  list.innerHTML = shownJobs.map(j => `
     <div class="job-item ${statusBorderClass(j.status)}">
       <div class="top">
         <span class="name">${j.name || "(من غير اسم)"}</span>
@@ -2522,6 +2535,7 @@ async function loadOverview() {
   offlineMsg.textContent = "";
   const data = resp.rows || {};
   const range = document.getElementById("actRangeSelect").value || "today";
+  visibleJobsCount = 5;
   renderJobs(data.jobs);
   renderActivity(filterByRange(data.activity, range));
   const pendCard = document.getElementById("pendingReviewCard");

@@ -82,13 +82,27 @@ if (location.search.indexOf("debug=1") !== -1) {
   .tabbtn { flex: 1; margin: 0; background: #e5e7eb; color: #374151; position: relative; }
   .tabbtn.active { background: #1e3a8a; color: #fff; }
   .badge { position: absolute; top: -6px; left: -6px; background: #dc2626; color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: flex; align-items: center; justify-content: center; }
-  .job-item { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
-  .job-item .top { display: flex; justify-content: space-between; align-items: center; }
-  .job-item .name { font-weight: bold; }
-  .status-pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #e5e7eb; color: #374151; }
+  .job-item { background: #fff; border: 1px solid #e5e7eb; border-right: 4px solid #d1d5db; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .job-item.status-border-عرض { border-right-color: #d97706; }
+  .job-item.status-border-تم-الاتفاق { border-right-color: #2563eb; }
+  .job-item.status-border-تحت-التنفيذ { border-right-color: #4338ca; }
+  .job-item.status-border-اتسلّم { border-right-color: #16a34a; }
+  .job-item.status-border-ملغي { border-right-color: #991b1b; }
+  .job-item .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .job-item .name { font-weight: bold; font-size: 15px; color: #111827; }
+  .job-item .ref-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12px; color: #6b7280; }
+  .job-item .phone-link { color: #2563eb; text-decoration: none; font-weight: bold; }
+  .job-item .summary-line { font-size: 13px; color: #374151; line-height: 1.55; margin-bottom: 8px; }
+  .job-item .money-row { display: flex; justify-content: space-between; align-items: center; background: #f9fafb; border-radius: 8px; padding: 7px 10px; margin-bottom: 6px; font-size: 13px; }
+  .job-item .money-row .total-val { font-weight: bold; color: #111827; }
+  .job-item .money-row .remaining-val { font-weight: bold; color: #dc2626; }
+  .job-item .money-row .paid-val { font-weight: bold; color: #16a34a; }
+  .job-item .time-row { text-align: left; font-size: 11px; color: #9ca3af; }
+  .status-pill { display: inline-block; font-size: 11px; font-weight: bold; padding: 3px 10px; border-radius: 10px; background: #e5e7eb; color: #374151; white-space: nowrap; flex-shrink: 0; }
   .status-عرض { background: #fef3c7; color: #92400e; }
-  .status-تحت-التنفيذ { background: #dbeafe; color: #1e40af; }
-  .status-تم-التسليم { background: #dcfce7; color: #166534; }
+  .status-تم-الاتفاق { background: #dbeafe; color: #1e40af; }
+  .status-تحت-التنفيذ { background: #e0e7ff; color: #3730a3; }
+  .status-اتسلّم { background: #dcfce7; color: #166534; }
   .status-ملغي { background: #fee2e2; color: #991b1b; }
   .act-item { padding: 8px 0; border-bottom: 1px dashed #e5e7eb; font-size: 13px; }
   .act-item .act-action { font-weight: bold; color: #1e3a8a; }
@@ -2283,6 +2297,10 @@ function statusClass(st) {
   return "status-" + String(st || "").trim().replace(/\s+/g, "-");
 }
 
+function statusBorderClass(st) {
+  return "status-border-" + String(st || "").trim().replace(/\s+/g, "-");
+}
+
 function shortJobRef(jobId) {
   const tail = String(jobId || "").split("-").pop();
   return /^\d+$/.test(tail) ? tail : String(jobId || "");
@@ -2294,15 +2312,22 @@ function renderJobs(jobs) {
   if (!jobs || !jobs.length) { list.innerHTML = ""; empty.style.display = "block"; return; }
   empty.style.display = "none";
   list.innerHTML = jobs.map(j => `
-    <div class="job-item">
+    <div class="job-item ${statusBorderClass(j.status)}">
       <div class="top">
         <span class="name">${j.name || "(من غير اسم)"}</span>
         <span class="status-pill ${statusClass(j.status)}">${j.status}</span>
       </div>
-      <div class="muted">#${shortJobRef(j.job_id)}${j.phone ? " - " + j.phone : ""}${j.source === "موبايل" ? " - 📱 من الموبايل" : ""}</div>
-      ${j.summary ? '<div class="muted">' + j.summary + '</div>' : ""}
-      ${j.total !== null && j.total !== undefined ? '<div class="muted">الإجمالي: ' + fmtMoney(j.total) + ' ج' + (j.remaining ? " (متبقي " + fmtMoney(j.remaining) + " ج)" : "") + '</div>' : ""}
-      <div class="muted">${j.time}</div>
+      <div class="ref-row">
+        <span>#${shortJobRef(j.job_id)}${j.source === "موبايل" ? " · 📱 من الموبايل" : ""}</span>
+        ${j.phone ? '<a class="phone-link" href="tel:' + j.phone + '">📞 ' + j.phone + '</a>' : ""}
+      </div>
+      ${j.summary ? '<div class="summary-line">' + j.summary + '</div>' : ""}
+      ${j.total !== null && j.total !== undefined ? `
+      <div class="money-row">
+        <span>الإجمالي: <span class="total-val">${fmtMoney(j.total)} ج</span></span>
+        ${j.remaining ? '<span class="remaining-val">متبقي ' + fmtMoney(j.remaining) + ' ج</span>' : '<span class="paid-val">✓ متحصّل بالكامل</span>'}
+      </div>` : ""}
+      <div class="time-row">${j.time}</div>
     </div>
   `).join("");
 }

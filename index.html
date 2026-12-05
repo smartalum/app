@@ -92,6 +92,8 @@ if (location.search.indexOf("debug=1") !== -1) {
   .job-item .name { font-weight: bold; font-size: 15px; color: #111827; }
   .job-item .ref-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12px; color: #6b7280; }
   .job-item .phone-link { color: #2563eb; text-decoration: none; font-weight: bold; }
+  .job-item .contact-links { display: inline-flex; align-items: center; gap: 8px; }
+  .job-item .wa-link { text-decoration: none; font-size: 15px; line-height: 1; }
   .job-item .summary-line { font-size: 13px; color: #374151; line-height: 1.55; margin-bottom: 8px; }
   .job-item .money-row { display: flex; justify-content: space-between; align-items: center; background: #f9fafb; border-radius: 8px; padding: 7px 10px; margin-bottom: 6px; font-size: 13px; }
   .job-item .money-row .total-val { font-weight: bold; color: #111827; }
@@ -2306,6 +2308,13 @@ function shortJobRef(jobId) {
   return /^\d+$/.test(tail) ? tail : String(jobId || "");
 }
 
+function waNumber(phone) {
+  let digits = String(phone || "").replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  else if (digits.startsWith("0")) digits = "20" + digits.slice(1);
+  return digits;
+}
+
 function renderJobs(jobs) {
   const list = document.getElementById("jobsList");
   const empty = document.getElementById("jobsEmpty");
@@ -2319,7 +2328,11 @@ function renderJobs(jobs) {
       </div>
       <div class="ref-row">
         <span>#${shortJobRef(j.job_id)}${j.source === "موبايل" ? " · 📱 من الموبايل" : ""}</span>
-        ${j.phone ? '<a class="phone-link" href="tel:' + j.phone + '">📞 ' + j.phone + '</a>' : ""}
+        ${j.phone ? `
+        <span class="contact-links">
+          <a class="phone-link" href="tel:${j.phone}">📞 ${j.phone}</a>
+          <a class="wa-link" href="https://wa.me/${waNumber(j.phone)}" target="_blank" rel="noopener">🟢</a>
+        </span>` : ""}
       </div>
       ${j.summary ? '<div class="summary-line">' + j.summary + '</div>' : ""}
       ${j.total !== null && j.total !== undefined ? `

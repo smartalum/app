@@ -99,6 +99,10 @@ if (location.search.indexOf("debug=1") !== -1) {
   .job-item .money-row .total-val { font-weight: bold; color: #111827; }
   .job-item .money-row .remaining-val { font-weight: bold; color: #dc2626; }
   .job-item .money-row .paid-val { font-weight: bold; color: #16a34a; }
+  .job-item .money-row .refund-val { font-weight: bold; color: #c2410c; }
+  .job-item .money-row .cancelled-val { font-weight: bold; color: #6b7280; }
+  .job-item .summary-item { font-size: 13px; color: #374151; line-height: 1.5; }
+  .job-item .summary-item + .summary-item { margin-top: 2px; }
   .job-item .time-row { text-align: left; font-size: 11px; color: #9ca3af; }
   .status-pill { display: inline-block; font-size: 11px; font-weight: bold; padding: 3px 10px; border-radius: 10px; background: #e5e7eb; color: #374151; white-space: nowrap; flex-shrink: 0; }
   .status-عرض { background: #fef3c7; color: #92400e; }
@@ -2317,6 +2321,25 @@ function waNumber(phone) {
   return digits;
 }
 
+function summaryLinesHtml(summary) {
+  const parts = String(summary || "").split("؛").map(s => s.trim()).filter(Boolean);
+  if (!parts.length) return "";
+  return '<div class="summary-line">' + parts.map(p => '<div class="summary-item">' + p + '</div>').join("") + '</div>';
+}
+
+function moneyBadgeHtml(j) {
+  if (j.status === "ملغي") {
+    if (j.paid > 0) {
+      return '<span class="refund-val">مرتجع للعميل: ' + fmtMoney(j.paid) + ' ج</span>';
+    }
+    return '<span class="cancelled-val">ملغي بدون مدفوعات</span>';
+  }
+  if (j.remaining) {
+    return '<span class="remaining-val">متبقي ' + fmtMoney(j.remaining) + ' ج</span>';
+  }
+  return '<span class="paid-val">✓ متحصّل بالكامل</span>';
+}
+
 function renderJobs(jobs) {
   const list = document.getElementById("jobsList");
   const empty = document.getElementById("jobsEmpty");
@@ -2336,11 +2359,11 @@ function renderJobs(jobs) {
           <a class="wa-link" href="https://wa.me/${waNumber(j.phone)}" target="_blank" rel="noopener">${PHONE_ICON_SVG}</a>
         </span>` : ""}
       </div>
-      ${j.summary ? '<div class="summary-line">' + j.summary + '</div>' : ""}
+      ${summaryLinesHtml(j.summary)}
       ${j.total !== null && j.total !== undefined ? `
       <div class="money-row">
         <span>الإجمالي: <span class="total-val">${fmtMoney(j.total)} ج</span></span>
-        ${j.remaining ? '<span class="remaining-val">متبقي ' + fmtMoney(j.remaining) + ' ج</span>' : '<span class="paid-val">✓ متحصّل بالكامل</span>'}
+        ${moneyBadgeHtml(j)}
       </div>` : ""}
       <div class="time-row">${j.time}</div>
     </div>

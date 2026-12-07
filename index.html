@@ -59,6 +59,11 @@ if (location.search.indexOf("debug=1") !== -1) {
   .collapsible-header span { font-size: 12px; color: #2563eb; white-space: nowrap; margin-right: 8px; }
   .login-overlay { position: fixed; inset: 0; background: #f3f4f6; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .login-overlay.hidden { display: none; }
+  .license-lock-overlay { position: fixed; inset: 0; background: rgba(17,24,39,.92); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .license-lock-overlay.hidden { display: none; }
+  .license-lock-box { background: #fff; border-radius: 14px; padding: 22px; max-width: 360px; width: 100%; text-align: center; }
+  .license-lock-box h2 { margin: 0 0 10px; color: #b91c1c; }
+  .license-lock-box p { color: #374151; font-size: 14px; line-height: 1.6; margin: 6px 0; }
   .login-box { background: white; border-radius: 14px; padding: 24px 20px; width: 100%; max-width: 340px; box-shadow: 0 4px 18px rgba(0,0,0,.12); text-align: center; }
   .login-box h2 { margin: 0 0 4px; }
   .login-box input { width: 100%; margin: 14px 0 10px; padding: 10px; font-size: 16px; border: 1px solid #d1d5db; border-radius: 8px; text-align: center; }
@@ -270,6 +275,16 @@ if (location.search.indexOf("debug=1") !== -1) {
 
   <!-- الشاشة الرئيسية -->
   <div id="mainScreen">
+
+    <div id="licenseLockOverlay" class="license-lock-overlay hidden">
+      <div class="license-lock-box">
+        <h2>🔒 محتاج تأكيد</h2>
+        <p id="licenseLockMsg">التطبيق محتاج يتأكد إن ترخيص الورشة لسه سليم. وصّل بالنت واضغط "تحقق دلوقتي".</p>
+        <p class="muted" id="licenseLockMsg2" style="margin-top:8px; min-height:18px;"></p>
+        <button class="btn-main" id="licenseLockRetryBtn" style="width:100%; margin-top:10px;">🔄 تحقق دلوقتي</button>
+        <button class="btn-sm btn-gray" id="licenseLockDisconnectBtn" style="width:100%; margin-top:8px;">قطع الاتصال بهذه الورشة</button>
+      </div>
+    </div>
 
     <div id="loginOverlay" class="login-overlay">
       <div class="login-box">
@@ -665,6 +680,66 @@ const LS_SHEET_URL = "sac_sheet_url", LS_SHEET_TOKEN = "sac_sheet_token", LS_WOR
 const NO_GLASS = "بدون زجاج";
 const NO_COLOR = "بدون تحديد (السعر العادي)";
 
+// ---------------------------------------------------------------
+// قفل كامل للتطبيق (مش بس الإرسال/المزامنة) لو عدّى عليه مدة طويلة من غير ما يقدر يتأكد من
+// السيرفر إن ترخيص الورشة لسه سليم، أو لو السيرفر قال صراحة إن الترخيص متوقف/منتهي/مش صالح.
+// فترة السماح 7 أيام زي فترة السماح في برنامج الكمبيوتر بالظبط (LICENSE_GRACE_DAYS).
+// ---------------------------------------------------------------
+const LS_LICENSE_OK_AT = "sac_license_ok_at", LS_LICENSE_FIRST_SEEN = "sac_license_first_seen", LS_LICENSE_BLOCK = "sac_license_block";
+const MOBILE_LICENSE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function getLicenseBlock() { try { return JSON.parse(localStorage.getItem(LS_LICENSE_BLOCK) || "null"); } catch (e) { return null; } }
+function setLicenseBlock(b) { try { if (b) localStorage.setItem(LS_LICENSE_BLOCK, JSON.stringify(b)); else localStorage.removeItem(LS_LICENSE_BLOCK); } catch (e) {} }
+
+function licenseGraceExpired() {
+  const okAt = parseInt(localStorage.getItem(LS_LICENSE_OK_AT) || "0", 10);
+  if (okAt) return (Date.now() - okAt) > MOBILE_LICENSE_GRACE_MS;
+  // لسه محصلش تحقق ناجح من السيرفر خالص - ناخد أول مرة اتفتح فيها التطبيق (أو اتوصل فيها) كنقطة بداية
+  let firstSeen = parseInt(localStorage.getItem(LS_LICENSE_FIRST_SEEN) || "0", 10);
+  if (!firstSeen) {
+    firstSeen = Date.now();
+    try { localStorage.setItem(LS_LICENSE_FIRST_SEEN, String(firstSeen)); } catch (e) {}
+  }
+  return (Date.now() - firstSeen) > MOBILE_LICENSE_GRACE_MS;
+}
+
+// بتتنادى بعد كل رد جاي من الشيت لأي إجراء غير "status" (المستثنى الوحيد من فحص الترخيص في السيرفر)
+function handleLicenseResponse(action, resp) {
+  if (action === "status" || !resp) return;
+  if (resp.ok) {
+    try { localStorage.setItem(LS_LICENSE_OK_AT, String(Date.now())); } catch (e) {}
+    setLicenseBlock(null);
+  } else if (resp.license && resp.license !== "ok") {
+    setLicenseBlock({status: resp.license, error: resp.error || ""});
+  }
+}
+
+function hideLicenseLock() {
+  const el = document.getElementById("licenseLockOverlay");
+  if (el) el.classList.add("hidden");
+}
+
+function showLicenseLock(info) {
+  const el = document.getElementById("licenseLockOverlay");
+  if (!el) return;
+  const msgEl = document.getElementById("licenseLockMsg");
+  if (info && info.status && info.status !== "grace") {
+    const label = info.status === "revoked" ? "اتوقف" : info.status === "expired" ? "انتهى" : "مش صالح";
+    msgEl.textContent = "ترخيص الورشة ده " + label + ". اتواصل مع مزوّد البرنامج.";
+  } else {
+    msgEl.textContent = 'التطبيق محتاج يتأكد إن ترخيص الورشة لسه سليم، ومعدّاش عليه اتصال ناجح بالنت من مدة. وصّل بالنت واضغط "تحقق دلوقتي".';
+  }
+  el.classList.remove("hidden");
+}
+
+function recomputeLicenseLock() {
+  if (!isConnected()) { hideLicenseLock(); return; }
+  const blocked = getLicenseBlock();
+  if (blocked) { showLicenseLock(blocked); return; }
+  if (licenseGraceExpired()) { showLicenseLock({status: "grace"}); return; }
+  hideLicenseLock();
+}
+
 function getSnapshot() { try { return JSON.parse(localStorage.getItem(LS_SNAPSHOT) || "null"); } catch (e) { return null; } }
 function getSheetUrl() { return localStorage.getItem(LS_SHEET_URL) || ""; }
 function getSheetToken() { return localStorage.getItem(LS_SHEET_TOKEN) || ""; }
@@ -809,7 +884,8 @@ async function doLoginAttempt() {
 // بنبعت POST بـ text/plain مش application/json عشان نتجنب مشكلة CORS preflight مع جوجل سكريبت.
 async function sheetDirectRequest(action, method, payload) {
   const url = getSheetUrl(), tok = getSheetToken();
-  if (!url) return {ok: false, error: "مفيش رابط شيت متسجل لسه"};
+  if (!url) { recomputeLicenseLock(); return {ok: false, error: "مفيش رابط شيت متسجل لسه"}; }
+  let data;
   try {
     let res;
     if (method === "GET") {
@@ -822,10 +898,13 @@ async function sheetDirectRequest(action, method, payload) {
         body: JSON.stringify(Object.assign({action, token: tok}, payload || {}))
       });
     }
-    return await res.json();
+    data = await res.json();
+    handleLicenseResponse(action, data);
   } catch (e) {
-    return {ok: false, error: e.message};
+    data = {ok: false, error: e.message};
   }
+  recomputeLicenseLock();
+  return data;
 }
 
 // ---------------------------------------------------------------
@@ -1147,12 +1226,16 @@ function showScreen() {
   connectScreen.style.display = isConnected() ? "none" : "block";
   mainScreen.style.display = isConnected() ? "block" : "none";
   if (isConnected() && typeof applyAuthGate === "function") applyAuthGate();
+  recomputeLicenseLock();
 }
 
 function saveConnection(url, token, workshopName) {
   localStorage.setItem(LS_SHEET_URL, url);
   localStorage.setItem(LS_SHEET_TOKEN, token);
   if (workshopName) localStorage.setItem(LS_WORKSHOP_NAME, workshopName);
+  if (!localStorage.getItem(LS_LICENSE_FIRST_SEEN)) {
+    try { localStorage.setItem(LS_LICENSE_FIRST_SEEN, String(Date.now())); } catch (e) {}
+  }
 }
 
 function clearConnection() {
@@ -1160,6 +1243,9 @@ function clearConnection() {
   localStorage.removeItem(LS_SHEET_TOKEN);
   localStorage.removeItem(LS_WORKSHOP_NAME);
   localStorage.removeItem(LS_SNAPSHOT);
+  localStorage.removeItem(LS_LICENSE_OK_AT);
+  localStorage.removeItem(LS_LICENSE_FIRST_SEEN);
+  localStorage.removeItem(LS_LICENSE_BLOCK);
 }
 
 async function finishConnect(url, token, msgBox) {
@@ -1205,6 +1291,28 @@ document.getElementById("saveManualBtn").addEventListener("click", async () => {
 document.getElementById("disconnectBtn").addEventListener("click", () => {
   if (!confirm("متأكد عايز تقطع الاتصال بالورشة دي؟")) return;
   clearConnection();
+  showScreen();
+});
+
+document.getElementById("licenseLockRetryBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("licenseLockRetryBtn");
+  const msg2 = document.getElementById("licenseLockMsg2");
+  btn.disabled = true; const oldTxt = btn.textContent; btn.textContent = "...";
+  const ok = await doSync();
+  btn.disabled = false; btn.textContent = oldTxt;
+  if (ok && !getLicenseBlock()) {
+    msg2.textContent = "";
+    fillDropdowns();
+    if (!trackScreen.classList.contains("hidden")) loadOverview();
+  } else if (!ok && !getLicenseBlock()) {
+    msg2.textContent = "لسه مفيش اتصال بالنت. حاول تاني لما يرجع النت.";
+  }
+});
+
+document.getElementById("licenseLockDisconnectBtn").addEventListener("click", () => {
+  if (!confirm("متأكد عايز تقطع الاتصال بالورشة دي؟")) return;
+  clearConnection();
+  hideLicenseLock();
   showScreen();
 });
 

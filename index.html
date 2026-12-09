@@ -882,6 +882,10 @@ async function doLoginAttempt() {
     setAuth(res.role, res.name, res.perm);
     input.value = "";
     applyAuthGate();
+    // لازم نعيد فحص تنبيه المخزون فورًا بعد أي تسجيل دخول جديد، لأن صلاحيته بتختلف حسب الدور
+    // (موظف "مقايسة بس" ميفروضش يشوفه حتى لو كان ظاهر قبل كده من جلسة أدمن/موظف تاني)
+    const snapNow = getSnapshot();
+    if (snapNow) checkStockAlerts(snapNow);
     setupPushNotifications();
   } else if (res.noAuth) {
     noAuthEl.style.display = "block";
@@ -1488,6 +1492,12 @@ function renderStockAlertItem(o) {
 function checkStockAlerts(snap) {
   const banner = document.getElementById("stockAlertBanner");
   const restoreBar = document.getElementById("stockAlertRestoreBar");
+  // تنبيه المخزون ده معلومة إدارية (أرصدة فعلية)، فمش المفروض يظهر لموظف "مقايسة بس" اللي أصلاً
+  // تبويبي المتابعة والإدارة مختفيين عنده بالكامل. الأدمن ومستخدم "عرض الكل" بس يشوفوه.
+  const role = getAuthRole();
+  if (role === "employee" && getAuthPerm() !== "view_all") {
+    banner.classList.add("hidden"); restoreBar.classList.add("hidden"); banner.dataset.sig = ""; return;
+  }
   if (snap.mobile_stock_alert_on === false) {
     banner.classList.add("hidden"); restoreBar.classList.add("hidden"); banner.dataset.sig = ""; return;
   }

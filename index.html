@@ -294,6 +294,7 @@ if (location.search.indexOf("debug=1") !== -1) {
         <button class="btn-main" id="loginSubmitBtn" style="width:100%;">دخول</button>
         <p class="err hidden" id="loginError" style="margin-top:10px;"></p>
         <p class="muted" id="loginNoAuthMsg" style="display:none; margin-top:10px;">لسه محتاج أول مزامنة من برنامج الكمبيوتر الأول عشان تقدر تدخل (اتأكد إن فيه اتصال بالورشة ومزامنة حصلت مرة على الأقل).</p>
+        <p class="err" id="loginRevokedMsg" style="display:none; margin-top:10px;">تم إلغاء حسابك من برنامج الكمبيوتر، وبالتالي اتسجل خروجك تلقائي. لو ده غلط، كلّم صاحب الورشة عشان يضيفك تاني.</p>
       </div>
     </div>
 
@@ -872,6 +873,7 @@ async function doLoginAttempt() {
   const noAuthEl = document.getElementById("loginNoAuthMsg");
   errEl.classList.add("hidden");
   noAuthEl.style.display = "none";
+  document.getElementById("loginRevokedMsg").style.display = "none";
   if (!pw) return;
   const btn = document.getElementById("loginSubmitBtn");
   btn.disabled = true; const oldTxt = btn.textContent; btn.textContent = "...";
@@ -2158,6 +2160,20 @@ itemKindSelect.addEventListener("change", () => {
   }
 });
 
+// لو موظف شغال دخول في الموبايل وتمسح من البرنامج (أو اتغير اسمه)، مش هيلاقي اسمه في قايمة الموظفين
+// الجديدة اللي جاية من آخر مزامنة - يبقى لازم نسجله خروج فورًا من غير ما يستنى حد يدوسله زرار.
+// بيانات قائمة الانتظار بتاعته (عروض لسه ما اتبعتتش) بتفضل محفوظة زي ما هي عادي، مش بتتمسح.
+function enforceEmployeeStillExists(snap) {
+  if (getAuthRole() !== "employee") return; // الأدمن مستثنى دايمًا
+  const auth = snap && snap.auth;
+  const emps = (auth && Array.isArray(auth.employees)) ? auth.employees : [];
+  const stillThere = emps.some(emp => emp.name === getAuthName());
+  if (stillThere) return;
+  clearAuth();
+  applyAuthGate();
+  document.getElementById("loginRevokedMsg").style.display = "block";
+}
+
 async function doSync(showMsg) {
   if (!isConnected()) return false;
   const resp = await sheetDirectRequest("snapshot", "GET");
@@ -2165,6 +2181,7 @@ async function doSync(showMsg) {
     localStorage.setItem(LS_SNAPSHOT, JSON.stringify(resp.data));
     if (resp.data.workshop_name) localStorage.setItem(LS_WORKSHOP_NAME, resp.data.workshop_name);
     statusDot.className = "on";
+    enforceEmployeeStillExists(resp.data);
     fillDropdowns();
     if (showMsg) showMsg("ok", "تمت المزامنة بنجاح ✅");
     return true;

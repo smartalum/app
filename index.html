@@ -688,7 +688,7 @@ const NO_COLOR = "بدون تحديد (السعر العادي)";
 // ---------------------------------------------------------------
 const LS_LICENSE_OK_AT = "sac_license_ok_at", LS_LICENSE_FIRST_SEEN = "sac_license_first_seen", LS_LICENSE_BLOCK = "sac_license_block";
 const LS_LICENSE_LIFETIME = "sac_license_lifetime";
-const MOBILE_LICENSE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+const MOBILE_LICENSE_GRACE_MS = 31 * 24 * 60 * 60 * 1000;
 
 function getLicenseBlock() { try { return JSON.parse(localStorage.getItem(LS_LICENSE_BLOCK) || "null"); } catch (e) { return null; } }
 function setLicenseBlock(b) { try { if (b) localStorage.setItem(LS_LICENSE_BLOCK, JSON.stringify(b)); else localStorage.removeItem(LS_LICENSE_BLOCK); } catch (e) {} }

@@ -368,6 +368,15 @@ if (location.search.indexOf("debug=1") !== -1) {
         </div>
       </div>
 
+      <div id="tfixedBox" style="display:none;">
+        <label>إجمالي عرض الثوابت الجانبية (سم) - ممكن تكتب جمع زي 30+40+30</label>
+        <input id="tfwInput" type="text" inputmode="decimal" placeholder="مثلاً 30+40">
+        <label>إجمالي ارتفاع الثوابت العلوية/السفلية (سم)</label>
+        <input id="tfhInput" type="text" inputmode="decimal" placeholder="مثلاً 20+20">
+        <label>عدد القواطع الفاصلة (افتراضي 1)</label>
+        <input id="tfnInput" type="number" inputmode="numeric" value="1" min="1">
+      </div>
+
       <div class="row2">
         <div>
           <label>العدد</label>
@@ -688,7 +697,7 @@ const NO_COLOR = "بدون تحديد (السعر العادي)";
 // ---------------------------------------------------------------
 const LS_LICENSE_OK_AT = "sac_license_ok_at", LS_LICENSE_FIRST_SEEN = "sac_license_first_seen", LS_LICENSE_BLOCK = "sac_license_block";
 const LS_LICENSE_LIFETIME = "sac_license_lifetime";
-const MOBILE_LICENSE_GRACE_MS = 31 * 24 * 60 * 60 * 1000;
+const MOBILE_LICENSE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function getLicenseBlock() { try { return JSON.parse(localStorage.getItem(LS_LICENSE_BLOCK) || "null"); } catch (e) { return null; } }
 function setLicenseBlock(b) { try { if (b) localStorage.setItem(LS_LICENSE_BLOCK, JSON.stringify(b)); else localStorage.removeItem(LS_LICENSE_BLOCK); } catch (e) {} }
@@ -975,24 +984,67 @@ function calcQty(item, ctx) {
   return qty;
 }
 
-function getFrameDims(sec, W, H) {
-  return [safeEval(sec.fw_formula || "W", {W, H}), safeEval(sec.fh_formula || "H", {W, H})];
+function getFrameDims(sec, W, H, TFW, TFH, TFN) {
+  return [safeEval(sec.fw_formula || "W", {W, H, TFW, TFH, TFN}), safeEval(sec.fh_formula || "H", {W, H, TFW, TFH, TFN})];
 }
-function getDividerDims(sec, W, H, FW, FH) {
-  return [safeEval(sec.dw_formula || "FW", {W, H, FW, FH}), safeEval(sec.dh_formula || "FH", {W, H, FW, FH})];
+function getDividerDims(sec, W, H, FW, FH, TFW, TFH, TFN) {
+  return [safeEval(sec.dw_formula || "FW", {W, H, FW, FH, TFW, TFH, TFN}), safeEval(sec.dh_formula || "FH", {W, H, FW, FH, TFW, TFH, TFN})];
 }
-function getDims(sec, W, H) {
-  const [FW, FH] = getFrameDims(sec, W, H);
-  const [DW, DH] = getDividerDims(sec, W, H, FW, FH);
-  const SW = safeEval(sec.w_formula || "W", {W, H, FW, FH, DW, DH});
-  const SH = safeEval(sec.h_formula || "H", {W, H, FW, FH, DW, DH});
+function getDims(sec, W, H, TFW, TFH, TFN) {
+  const [FW, FH] = getFrameDims(sec, W, H, TFW, TFH, TFN);
+  const [DW, DH] = getDividerDims(sec, W, H, FW, FH, TFW, TFH, TFN);
+  const SW = safeEval(sec.w_formula || "W", {W, H, FW, FH, DW, DH, TFW, TFH, TFN});
+  const SH = safeEval(sec.h_formula || "H", {W, H, FW, FH, DW, DH, TFW, TFH, TFN});
   return {SW, SH, FW, FH, DW, DH};
 }
-function getGlassDims(sec, W, H, SW, SH, FW, FH, DW, DH) {
-  return [safeEval(sec.gw_formula || "SW", {W, H, SW, SH, FW, FH, DW, DH}), safeEval(sec.gh_formula || "SH", {W, H, SW, SH, FW, FH, DW, DH})];
+function getGlassDims(sec, W, H, SW, SH, FW, FH, DW, DH, TFW, TFH, TFN) {
+  return [safeEval(sec.gw_formula || "SW", {W, H, SW, SH, FW, FH, DW, DH, TFW, TFH, TFN}), safeEval(sec.gh_formula || "SH", {W, H, SW, SH, FW, FH, DW, DH, TFW, TFH, TFN})];
 }
-function getKnifeLen(sec, W, H, SW, SH, FW, FH, DW, DH) {
-  return safeEval(sec.knife_formula || "SH", {W, H, SW, SH, FW, FH, DW, DH});
+function getKnifeLen(sec, W, H, SW, SH, FW, FH, DW, DH, TFW, TFH, TFN) {
+  return safeEval(sec.knife_formula || "SH", {W, H, SW, SH, FW, FH, DW, DH, TFW, TFH, TFN});
+}
+
+// بيسمح بجمع بسيط جوه خانة واحدة (مثلاً 30+40+30 = 100)، زي نسخة الكمبيوتر بالظبط
+function parseQuickSum(text) {
+  text = String(text == null ? "" : text).trim();
+  if (!text) return 0;
+  if (/^[\d.+\s]+$/.test(text)) {
+    const parts = text.split("+").map(p => p.trim()).filter(Boolean);
+    if (parts.length) {
+      const nums = parts.map(p => parseFloat(p));
+      if (!nums.some(isNaN)) return nums.reduce((a, b) => a + b, 0);
+    }
+  }
+  const n = parseFloat(text);
+  return isNaN(n) ? 0 : n;
+}
+
+function sectionUsesTfixed(sec) {
+  // بيدوّر على TFW/TFH/TFN جوه أي معادلة مسجلة للقطاع ده (زي نسخة الكمبيوتر بالظبط)
+  if (!sec) return false;
+  const keys = ["fw_formula", "fh_formula", "w_formula", "h_formula", "dw_formula", "dh_formula",
+                "gw_formula", "gh_formula", "knife_formula", "mesh_w_formula", "mesh_h_formula"];
+  for (const k of keys) {
+    const v = String(sec[k] || "");
+    if (v.includes("TFW") || v.includes("TFH") || v.includes("TFN")) return true;
+  }
+  for (const listKey of ["weight_items", "meter_items"]) {
+    for (const it of (sec[listKey] || [])) {
+      const v = String(it.qty_formula || "");
+      if (v.includes("TFW") || v.includes("TFH") || v.includes("TFN")) return true;
+    }
+  }
+  for (const it of (sec.accessories || [])) {
+    const v = String(it.qty_formula || "");
+    if (v.includes("TFW") || v.includes("TFH") || v.includes("TFN")) return true;
+  }
+  return false;
+}
+
+function updateTfixedVisibility() {
+  const snap = getSnapshot();
+  const sec = snap && (snap.sections || {})[secSelect.value];
+  document.getElementById("tfixedBox").style.display = sectionUsesTfixed(sec) ? "" : "none";
 }
 function getSashCount(sec) {
   const n = parseInt(sec.sash_count);
@@ -1071,16 +1123,20 @@ function effectiveAccessoryRows(sec, choice, optionalSelected) {
   return result;
 }
 
-function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOriginChoice, optionalSelected, colorName) {
-  const {SW, SH, FW, FH, DW, DH} = getDims(sec, W, H);
+function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOriginChoice, optionalSelected, colorName, TFW, TFH, TFN) {
+  TFW = TFW || 0; TFH = TFH || 0;
+  TFN = (TFN === undefined || TFN === null) ? 1 : TFN;
+  if (TFW === 0 && TFH === 0) TFN = 0; // مفيش جزء ثابت خالص يبقى مفيش قواطع فاصلة
+  else if (TFN <= 0) TFN = 1;
+  const {SW, SH, FW, FH, DW, DH} = getDims(sec, W, H, TFW, TFH, TFN);
   const meshWf = sec.mesh_w_formula, meshHf = sec.mesh_h_formula;
   const hasMesh = !!(meshWf && meshWf.trim()) && !!(meshHf && meshHf.trim());
   let meshW = null, meshH = null;
   if (hasMesh) {
-    meshW = safeEval(meshWf, {W, H, SW, SH, FW, FH, DW, DH});
-    meshH = safeEval(meshHf, {W, H, SW, SH, FW, FH, DW, DH});
+    meshW = safeEval(meshWf, {W, H, SW, SH, FW, FH, DW, DH, TFW, TFH, TFN});
+    meshH = safeEval(meshHf, {W, H, SW, SH, FW, FH, DW, DH, TFW, TFH, TFN});
   }
-  const [GW, GH] = getGlassDims(sec, W, H, SW, SH, FW, FH, DW, DH);
+  const [GW, GH] = getGlassDims(sec, W, H, SW, SH, FW, FH, DW, DH, TFW, TFH, TFN);
   const numPanes = getSashCount(sec);
   const glassArea = (GW / 100) * (GH / 100) * numPanes;
   const frameCount = getFrameCount(sec);
@@ -1093,7 +1149,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   const dwM = dwN * DW / 100, dhM = dhN * DH / 100;
   const dwKg = dwM * dwRate, dhKg = dhM * dhRate, divKg = dwKg + dhKg;
   const [knN, knRate] = getKnife(sec);
-  const KL = getKnifeLen(sec, W, H, SW, SH, FW, FH, DW, DH);
+  const KL = getKnifeLen(sec, W, H, SW, SH, FW, FH, DW, DH, TFW, TFH, TFN);
   const knM = knN * KL / 100, knKg = knM * knRate;
   const exactWeight = Math.min(fwRate, fhRate, swRate, shRate) > 0 && (dwN === 0 || dwRate > 0) && (dhN === 0 || dhRate > 0) && (knN === 0 || knRate > 0);
   const pricing = getPricing(sec, colorName);
@@ -1111,7 +1167,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   // كل بند وزنه بيتضاف على وزن القطاع الكلي وبيتسعّر بسعر الكيلو العادي زي باقي القطاع بالظبط (نفس البرنامج بالظبط)
   const extraItemsRows = [];
   if (sec.weight_items && sec.weight_items.length) {
-    const wiCtx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN};
+    const wiCtx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN, TFW, TFH, TFN};
     for (const wi of sec.weight_items) {
       try {
         const wiQty = calcQty(wi, wiCtx);
@@ -1127,7 +1183,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
     aluCost = frM * pricing.frame_price_m + saM * pricing.sash_price_m + dvM * pricing.div_price_m + knM * pricing.knife_price_m;
     // بنود متر إضافية (قطاعات معقدة متسعّرة بالمتر فيها أجزاء زيادة عن الحلق/الضلفة العادية)
     if (sec.meter_items && sec.meter_items.length) {
-      const miCtx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN};
+      const miCtx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN, TFW, TFH, TFN};
       for (const mi of sec.meter_items) {
         try {
           let miPrice = toF(mi.price);
@@ -1150,7 +1206,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   const wasteAmt = aluBase * wastePct / 100;
   aluCost = aluBase + wasteAmt;
 
-  const ctx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN};
+  const ctx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN, TFW, TFH, TFN};
   let totalAcc = 0;
   let accWeightKg = 0;
   const accRows = [];
@@ -1198,7 +1254,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   return {SW, SH, FW, FH, DW, DH, GW, GH, hasMesh, meshW, meshH, numPanes, frameCount, totalKg, totalM,
           aluCost, aluBase, wastePct, wasteAmt, glassArea, glassBaseCost, glassWastePct, glassWasteAmt, glassCost, accRows, totalAcc,
           accWeightKg, totalWeightWithAcc, extraItemsRows,
-          totalCost, sellingPrice, pricingMode: pricing.mode, dwN, dhN, knN, KL};
+          totalCost, sellingPrice, pricingMode: pricing.mode, dwN, dhN, knN, KL, TFW, TFH, TFN};
 }
 
 // ---------------------------------------------------------------
@@ -1455,6 +1511,7 @@ function fillDropdowns() {
   fillOriginModeSelect(snap);
   applyOriginMode();
   buildOptionalAccBox();
+  updateTfixedVisibility();
   syncInfo.textContent = "آخر مزامنة: " + (snap.time || "-") + " (" + (snap.workshop_name || "") + ")";
   fillAdminDropdowns(snap);
   checkStockAlerts(snap);
@@ -2147,7 +2204,7 @@ optAccDoneBtn.addEventListener("click", closeOptAccModal);
 optAccModalOverlay.addEventListener("click", (e) => { if (e.target === optAccModalOverlay) closeOptAccModal(); });
 
 originModeSelect.addEventListener("change", applyOriginMode);
-secSelect.addEventListener("change", () => { accOriginChoice = {}; applyOriginMode(); buildOptionalAccBox(); });
+secSelect.addEventListener("change", () => { accOriginChoice = {}; applyOriginMode(); buildOptionalAccBox(); updateTfixedVisibility(); });
 
 itemKindSelect.addEventListener("change", () => {
   if (itemKindSelect.value === "باب") {
@@ -2198,9 +2255,9 @@ async function syncQueue() {
   const remaining = [];
   const orderOf = (it) => {
     // عرض فيه كذا بند (الوضع الجديد) أو بند واحد قديم اتحفظ قبل التحديث ده - الاتنين بيتبعتوا بنفس الشكل
-    const its = it.items || [{secName: it.secName, W: it.W, H: it.H, qty: it.qty, glassName: it.glassName, itemKind: it.itemKind, accOrigins: it.accOrigins, colorName: it.colorName, optionalAccessories: it.optionalAccessories}];
+    const its = it.items || [{secName: it.secName, W: it.W, H: it.H, TFW: it.TFW, TFH: it.TFH, TFN: it.TFN, qty: it.qty, glassName: it.glassName, itemKind: it.itemKind, accOrigins: it.accOrigins, colorName: it.colorName, optionalAccessories: it.optionalAccessories}];
     return {
-      items: its.map(x => ({sec_name: x.secName, W: x.W, H: x.H, qty: x.qty, glass_name: x.glassName, item_kind: x.itemKind || "شباك", acc_origins: x.accOrigins || {}, color_name: x.colorName || "", optional_accessories: x.optionalAccessories || []})),
+      items: its.map(x => ({sec_name: x.secName, W: x.W, H: x.H, TFW: x.TFW || 0, TFH: x.TFH || 0, TFN: (x.TFN === undefined || x.TFN === null) ? 1 : x.TFN, qty: x.qty, glass_name: x.glassName, item_kind: x.itemKind || "شباك", acc_origins: x.accOrigins || {}, color_name: x.colorName || "", optional_accessories: x.optionalAccessories || []})),
       c_name: it.custName, c_phone: it.custPhone
     };
   };
@@ -2236,6 +2293,10 @@ document.getElementById("calcBtn").addEventListener("click", () => {
   const sec = (snap.sections || {})[secName];
   const W = toF(document.getElementById("wInput").value);
   const H = toF(document.getElementById("hInput").value);
+  const TFW = parseQuickSum(document.getElementById("tfwInput").value);
+  const TFH = parseQuickSum(document.getElementById("tfhInput").value);
+  let TFN = Math.max(1, toF(document.getElementById("tfnInput").value) || 1);
+  if (TFW === 0 && TFH === 0) TFN = 0; // مفيش جزء ثابت خالص يبقى مفيش قواطع فاصلة
   const qty = Math.max(1, parseInt(document.getElementById("qtyInput").value) || 1);
   const glassName = glassSelect.value;
   const itemKind = itemKindSelect.value || "شباك";
@@ -2246,7 +2307,7 @@ document.getElementById("calcBtn").addEventListener("click", () => {
   if (!sec || !W || !H) { alert("اختار القطاع واكتب العرض والارتفاع."); return; }
   const optionalAccChosen = Object.keys(optionalAccSelected).filter(n => optionalAccSelected[n]);
   try {
-    const d = computeEstimate(sec, W, H, glassPrice, effPriceKg, toF(snap.profit_pct), snap.pricing, accOriginChoice, optionalAccChosen, (colorName !== NO_COLOR ? colorName : ""));
+    const d = computeEstimate(sec, W, H, glassPrice, effPriceKg, toF(snap.profit_pct), snap.pricing, accOriginChoice, optionalAccChosen, (colorName !== NO_COLOR ? colorName : ""), TFW, TFH, TFN);
     let html = "";
     html += '<div class="result-line"><span>نوع الوحدة</span><b>' + itemKind + '</b></div>';
     html += '<div class="result-line"><span>عود الحلق (عرض × ارتفاع)</span><b>' + fmt(d.FW) + ' × ' + fmt(d.FH) + ' سم</b></div>';
@@ -2290,7 +2351,7 @@ document.getElementById("calcBtn").addEventListener("click", () => {
     resultBody.classList.remove("open"); resultBody.classList.add("hidden");
     document.getElementById("resultSummaryArrow").textContent = "▼ كل التفاصيل";
     resultCard.classList.remove("hidden");
-    resultCard.dataset.calc = JSON.stringify({secName, W, H, qty, glassName, colorName: colorName === NO_COLOR ? "" : colorName, itemKind, price: totalForQty, unitPrice: d.sellingPrice,
+    resultCard.dataset.calc = JSON.stringify({secName, W, H, TFW, TFH, TFN, qty, glassName, colorName: colorName === NO_COLOR ? "" : colorName, itemKind, price: totalForQty, unitPrice: d.sellingPrice,
       pricingMode: d.pricingMode, totalKg: d.totalKg, totalM: d.totalM, accWeightKg: d.accWeightKg, totalWeightWithAcc: d.totalWeightWithAcc,
       extraItemsRows: d.extraItemsRows || [], accOrigins: Object.assign({}, accOriginChoice), optionalAccessories: optionalAccChosen});
     resultCard.scrollIntoView({behavior: "smooth"});
@@ -2381,7 +2442,7 @@ document.getElementById("saveQueueBtn").addEventListener("click", () => {
   q.push({
     id: Date.now(),
     time: new Date().toLocaleString("ar-EG"),
-    items: items.map(it => ({secName: it.secName, W: it.W, H: it.H, qty: it.qty, glassName: it.glassName, colorName: it.colorName || "", itemKind: it.itemKind || "شباك", price: it.price, unitPrice: it.unitPrice, accOrigins: it.accOrigins || {}, optionalAccessories: it.optionalAccessories || []})),
+    items: items.map(it => ({secName: it.secName, W: it.W, H: it.H, TFW: it.TFW || 0, TFH: it.TFH || 0, TFN: (it.TFN === undefined || it.TFN === null) ? 1 : it.TFN, qty: it.qty, glassName: it.glassName, colorName: it.colorName || "", itemKind: it.itemKind || "شباك", price: it.price, unitPrice: it.unitPrice, accOrigins: it.accOrigins || {}, optionalAccessories: it.optionalAccessories || []})),
     totalPrice: items.reduce((s, it) => s + toF(it.price), 0),
     custName: document.getElementById("custName").value.trim(),
     custPhone: phone,

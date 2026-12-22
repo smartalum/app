@@ -968,6 +968,14 @@ function formulaAlreadyDivided(formula, divisor) {
 }
 
 function calcQty(item, ctx) {
+  const formula = item.qty_formula || "";
+  // بند معادلته فيها TFW أو TFH وقيمته صفر = الناتج صفر (نفس البرنامج على الكمبيوتر)
+  for (const tf of ["TFW", "TFH"]) {
+    if (new RegExp("\\b" + tf + "\\b").test(formula) && !toF(ctx[tf])) return 0;
+  }
+  if (!("FA" in ctx) && /\bFA\b/.test(formula)) {
+    ctx = Object.assign({}, ctx, {FA: toF(ctx.W) * toF(ctx.TFH) + toF(ctx.TFW) * (toF(ctx.H) - toF(ctx.TFH))});
+  }
   let qty = toF(safeEval(item.qty_formula || "1", ctx));
   const divisor = UNIT_AUTO_DIVISOR[item.unit || ""];
   if (divisor && !formulaAlreadyDivided(item.qty_formula, divisor)) {
@@ -1280,7 +1288,8 @@ let accOriginChoice = {};
 
 function fmt(n) {
   if (n === null || n === undefined || isNaN(n)) return "-";
-  return (Math.round(n * 100) / 100).toLocaleString("ar-EG");
+  // بدون تقريب: لحد 4 خانات عشرية من غير أصفار زيادة (نفس البرنامج على الكمبيوتر)
+  return Number(n).toLocaleString("ar-EG", {maximumFractionDigits: 4});
 }
 
 // للمبالغ (جنيه): بنعرضها بالقيمة المضبوطة بالقروش من غير أي تقريب لأعلى - علشان الفواتير والضرايب
@@ -2673,7 +2682,7 @@ function renderActivity(allRows) {
         ${g.items.map(it => `
           <div class="stock-row">
             <span class="stock-name">${it.name || ""}${it.cat_label ? " (" + it.cat_label + ")" : ""}</span>
-            <span class="stock-qty ${it.delta >= 0 ? "qty-in" : "qty-out"}">${it.delta >= 0 ? "+" : ""}${Number(it.delta).toFixed(2)}${it.unit ? " " + it.unit : ""}</span>
+            <span class="stock-qty ${it.delta >= 0 ? "qty-in" : "qty-out"}">${it.delta >= 0 ? "+" : ""}${fmt(Number(it.delta))}${it.unit ? " " + it.unit : ""}</span>
           </div>
         `).join("")}
       </div>

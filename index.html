@@ -1036,6 +1036,7 @@ function sectionUsesTfixed(sec) {
     const v = String(sec[k] || "");
     if (v.includes("TFW") || v.includes("TFH") || v.includes("TFN")) return true;
   }
+  if (String(sec.div_w_count || "").includes("TFN") || String(sec.div_h_count || "").includes("TFN")) return true;
   for (const listKey of ["weight_items", "meter_items"]) {
     for (const it of (sec[listKey] || [])) {
       const v = String(it.qty_formula || "");
@@ -1067,8 +1068,15 @@ function getBarWeights(sec) {
   const oldFrame = toF(sec.frame_kg_m), oldSash = toF(sec.sash_kg_m);
   return [toF(sec.frame_w_kg_m) || oldFrame, toF(sec.frame_h_kg_m) || oldFrame, toF(sec.sash_w_kg_m) || oldSash, toF(sec.sash_h_kg_m) || oldSash];
 }
-function getDividers(sec) {
-  const cnt = k => { const n = parseInt(sec[k]); return (!isNaN(n) && n >= 0) ? n : 0; };
+function getDividers(sec, TFN) {
+  // عدد القاطع: رقم، أو TFN (أو معادلة فيها TFN) فيتحدد من عدد القواطع المكتوب في المقايسة
+  const cnt = k => {
+    const raw = String(sec[k] == null ? "" : sec[k]).trim();
+    if (raw && !/^\d+$/.test(raw) && raw.includes("TFN")) {
+      try { const n = Math.round(Number(safeEval(raw, {TFN: TFN === undefined ? 1 : TFN}))); return (!isNaN(n) && n >= 0) ? n : 0; } catch (e) { return 0; }
+    }
+    const n = parseInt(raw); return (!isNaN(n) && n >= 0) ? n : 0;
+  };
   return [cnt("div_w_count"), toF(sec.div_w_kg_m), cnt("div_h_count"), toF(sec.div_h_kg_m)];
 }
 function getKnife(sec) {
@@ -1153,7 +1161,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   const swM = 2 * numPanes * SW / 100, shM = 2 * numPanes * SH / 100;
   const fwKg = fwM * fwRate, fhKg = fhM * fhRate, swKg = swM * swRate, shKg = shM * shRate;
   const frameKg = fwKg + fhKg, sashKg = swKg + shKg;
-  const [dwN, dwRate, dhN, dhRate] = getDividers(sec);
+  const [dwN, dwRate, dhN, dhRate] = getDividers(sec, TFN);
   const dwM = dwN * DW / 100, dhM = dhN * DH / 100;
   const dwKg = dwM * dwRate, dhKg = dhM * dhRate, divKg = dwKg + dhKg;
   const [knN, knRate] = getKnife(sec);

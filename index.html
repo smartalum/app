@@ -1217,7 +1217,9 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   } else {
     aluCost = totalKg * priceKg;
   }
-  const wastePct = Math.max(toF(sec.waste_pct), 0);
+  // نظام الهالك المختار في البرنامج: لو مش "نسبة ثابتة" يبقى صفر هنا (الهالك الفعلي بيتضاف كبند مستقل في عرض السعر النهائي من البرنامج)
+  const wasteModeOff = opts && opts.waste_mode && opts.waste_mode !== "fixed";
+  const wastePct = wasteModeOff ? 0 : Math.max(toF(sec.waste_pct), 0);
   const aluBase = aluCost;
   const wasteAmt = aluBase * wastePct / 100;
   aluCost = aluBase + wasteAmt;

@@ -407,6 +407,11 @@ if (location.search.indexOf("debug=1") !== -1) {
         <button type="button" class="opt-acc-open-btn" id="optAccOpenBtn">اختيار الإكسسوارات الاختيارية...</button>
       </div>
 
+      <div id="wasteModeBox" style="display:none;">
+        <label>نظام الهالك (للشغلانة دي)</label>
+        <select id="wasteModeSelect"></select>
+      </div>
+
       <button class="btn-main" id="calcBtn">📊 احسب تقدير</button>
     </div>
 
@@ -1492,6 +1497,7 @@ document.getElementById("qrCloseBtn").addEventListener("click", stopQrScan);
 // المزامنة مع الشيت: الأسعار والقطاعات + قائمة الانتظار
 // ---------------------------------------------------------------
 function fillDropdowns() {
+  try { if (typeof initWasteSelect === 'function') setTimeout(initWasteSelect, 0); } catch (e) {}
   // مزامنة في الخلفية (تلقائية كل كذا دقيقة أو لما الصفحة ترجع تظهر) ممكن تحصل والمستخدم
   // لسه بيكتب بيانات مقايسة (قطاع/زجاج/لون/إكسسوارات اختيارية). لازم نحافظ على اختياره
   // بدل ما نصفّر كل حاجة من غير ما يحس، وإلا هيروح يدوس "احسب" على بيانات اتصفرت لوحدها.
@@ -2277,7 +2283,8 @@ async function syncQueue() {
     const its = it.items || [{secName: it.secName, W: it.W, H: it.H, TFW: it.TFW, TFH: it.TFH, TFN: it.TFN, qty: it.qty, glassName: it.glassName, itemKind: it.itemKind, accOrigins: it.accOrigins, colorName: it.colorName, optionalAccessories: it.optionalAccessories}];
     return {
       items: its.map(x => ({sec_name: x.secName, W: x.W, H: x.H, TFW: x.TFW || 0, TFH: x.TFH || 0, TFN: (x.TFN === undefined || x.TFN === null) ? 1 : x.TFN, qty: x.qty, glass_name: x.glassName, item_kind: x.itemKind || "شباك", acc_origins: x.accOrigins || {}, color_name: x.colorName || "", optional_accessories: x.optionalAccessories || []})),
-      c_name: it.custName, c_phone: it.custPhone
+      c_name: it.custName, c_phone: it.custPhone,
+      waste_mode: it.wasteMode || undefined
     };
   };
   for (const it of q) {
@@ -2301,6 +2308,117 @@ document.getElementById("syncBtn").addEventListener("click", async () => {
     }
   }
 });
+
+// ---------------------------------------------------------------
+// نظام الهالك للشغلانة (بدون هالك / نسبة ثابتة / الهالك الفعلي من خطة القص)
+// بيبدأ بالافتراضي من إعدادات الورشة، وتقدر تغيّره للشغلانة دي بس
+// ---------------------------------------------------------------
+const WASTE_MODES = {none: "بدون هالك (الوزن الصافي فقط)", fixed: "نسبة هالك ثابتة (نسبة القطاع)", actual: "الهالك الفعلي (خردة القص والمنشار)"};
+const LS_WASTE_MODE = "sac_waste_mode_choice";
+function defaultWasteMode() {
+  const s = getSnapshot();
+  const m = s && s.pricing && s.pricing.waste_mode;
+  return WASTE_MODES[m] ? m : "fixed";
+}
+function currentWasteMode() {
+  let c = "";
+  try { c = localStorage.getItem(LS_WASTE_MODE) || ""; } catch (e) {}
+  return WASTE_MODES[c] ? c : defaultWasteMode();
+}
+function setWasteModeChoice(code) {
+  try { if (code) localStorage.setItem(LS_WASTE_MODE, code); else localStorage.removeItem(LS_WASTE_MODE); } catch (e) {}
+}
+function initWasteSelect() {
+  const box = document.getElementById("wasteModeBox"), sel = document.getElementById("wasteModeSelect");
+  if (!box || !sel) return;
+  box.style.display = "";   // متاح لكل المستخدمين (الموظف كمان) لكل شغلانة
+  sel.innerHTML = Object.keys(WASTE_MODES).map(k => '<option value="' + k + '">' + WASTE_MODES[k] + '</option>').join("");
+  sel.value = currentWasteMode();
+}
+
+// قطع الشباك اللي بتتقص من الأعواد (نفس window_pieces في البرنامج)
+function windowPieces(d, q) {
+  const fc = d.frameCount, n = d.numPanes;
+  const pcs = [["حلق عرض", d.FW, 2 * fc * q], ["حلق ارتفاع", d.FH, 2 * fc * q], ["ضلفة عرض", d.SW, 2 * n * q], ["ضلفة ارتفاع", d.SH, 2 * n * q]];
+  if (d.dwN > 0) pcs.push(["قاطع عرض", d.DW, d.dwN * q]);
+  if (d.dhN > 0) pcs.push(["قاطع ارتفاع", d.DH, d.dhN * q]);
+  if (d.knN > 0) pcs.push(["سكينة", d.KL, d.knN * q]);
+  return pcs.filter(p => p[1] > 0 && p[2] > 0);
+}
+function pieceKerfCm(sec, lbl) {
+  let kerf = parseFloat(sec.cut_kerf_cm); if (isNaN(kerf) || kerf < 0) kerf = 0.3;
+  if (lbl.startsWith("حلق") || lbl.startsWith("ضلفة")) {
+    let ang = parseFloat(sec.cut_angle_deg); if (isNaN(ang) || ang < 1 || ang > 90) ang = 45;
+    const s = Math.sin(ang * Math.PI / 180);
+    if (s > 1e-6) return kerf / s;
+  }
+  return kerf;
+}
+// الهالك الفعلي (سعر بيع) للطلب كله من خطة قص بأعواد جديدة: (سمك المنشار + الخردة الأقل من الحد الأدنى للفضلة) ÷ طول القطع × تكلفة القطاع + الربح
+function actualWasteSell(entries, snap) {
+  let minRem = parseFloat(snap.pricing && snap.pricing.min_remnant_cm); if (isNaN(minRem) || minRem < 0) minRem = 30;
+  const pf = toF(snap.profit_pct) / 100;
+  const groups = {};
+  entries.forEach(e => {
+    const g = groups[e.secName] = groups[e.secName] || {pieces: [], base: 0};
+    windowPieces(e.d, e.qty).forEach(p => { for (let i = 0; i < Math.round(p[2]); i++) g.pieces.push([p[0], p[1]]); });
+    g.base += toF(e.d.aluBase) * e.qty * (1 + pf);
+  });
+  let sell = 0;
+  Object.keys(groups).forEach(secName => {
+    const sec = (snap.sections || {})[secName] || {};
+    const bar = (toF(sec.bar_len_m) || 6) * 100;
+    const g = groups[secName];
+    const bins = [];
+    g.pieces.sort((a, b) => b[1] - a[1]).forEach(([lbl, len]) => {
+      if (len > bar) return;
+      let best = null;
+      bins.forEach(b => { const room = b.cap - b.used; if (room >= len - 1e-9 && (best === null || room < best.cap - best.used)) best = b; });
+      if (best === null) { best = {pieces: [], used: 0, cap: bar}; bins.push(best); }
+      best.pieces.push([lbl, len]);
+      best.used += Math.min(len + pieceKerfCm(sec, lbl), best.cap - best.used);
+    });
+    let net = 0, kerf = 0, scrap = 0;
+    bins.forEach(b => {
+      b.pieces.forEach(([lbl, len]) => { net += len; kerf += pieceKerfCm(sec, lbl); });
+      const left = Math.round((b.cap - b.used) * 1e6) / 1e6;
+      if (left > 0 && left < minRem) scrap += left;
+    });
+    if (net > 0) sell += g.base * (kerf + scrap) / net;
+  });
+  return sell;
+}
+// حساب بند محفوظ (من مدخلاته) بنظام هالك معيّن
+function estimateForItem(it, snap, mode) {
+  const sec = (snap.sections || {})[it.secName];
+  if (!sec) return null;
+  const glassPrice = it.glassName === NO_GLASS ? 0 : toF((snap.glass_types || []).find(g => g.name === it.glassName)?.price);
+  const colorRec = it.colorName ? (snap.section_colors || []).find(c => c.name === it.colorName) : null;
+  const effPriceKg = (colorRec && toF(colorRec.price_kg) > 0) ? toF(colorRec.price_kg) : toF(snap.price_kg);
+  return computeEstimate(sec, toF(it.W), toF(it.H), glassPrice, effPriceKg, toF(snap.profit_pct), Object.assign({}, snap.pricing, {waste_mode: mode}),
+                         it.accOrigins || {}, it.optionalAccessories || [], it.colorName || "", it.TFW || 0, it.TFH || 0, it.TFN);
+}
+// بيعيد تسعير كل بنود الشغلانة الحالية بنظام الهالك المختار. الهالك الفعلي بيتوزّع على أسعار البنود (من غير سطر هالك ظاهر)
+function repriceCurrentItems() {
+  const snap = getSnapshot();
+  const items = getCurrentItems();
+  if (!snap || !items.length) return items;
+  const mode = currentWasteMode();
+  const entries = [];
+  items.forEach(it => {
+    const d = estimateForItem(it, snap, mode);
+    if (d) { it._unit = d.sellingPrice; entries.push({d, qty: toF(it.qty), secName: it.secName}); } else { it._unit = null; }
+  });
+  const wsell = mode === "actual" ? actualWasteSell(entries, snap) : 0;
+  const base = items.reduce((s, it) => s + (it._unit === null ? 0 : it._unit * toF(it.qty)), 0);
+  const uplift = (wsell > 0 && base > 0) ? 1 + wsell / base : 1;
+  items.forEach(it => {
+    if (it._unit !== null) { it.unitPrice = it._unit * uplift; it.price = it.unitPrice * toF(it.qty); }
+    delete it._unit;
+  });
+  setCurrentItems(items);
+  return items;
+}
 
 document.getElementById("calcBtn").addEventListener("click", () => {
   const resultCard = document.getElementById("resultCard");
@@ -2326,7 +2444,10 @@ document.getElementById("calcBtn").addEventListener("click", () => {
   if (!sec || !W || !H) { alert("اختار القطاع واكتب العرض والارتفاع."); return; }
   const optionalAccChosen = Object.keys(optionalAccSelected).filter(n => optionalAccSelected[n]);
   try {
-    const d = computeEstimate(sec, W, H, glassPrice, effPriceKg, toF(snap.profit_pct), snap.pricing, accOriginChoice, optionalAccChosen, (colorName !== NO_COLOR ? colorName : ""), TFW, TFH, TFN);
+    const wasteMode = currentWasteMode();
+    const d = computeEstimate(sec, W, H, glassPrice, effPriceKg, toF(snap.profit_pct), Object.assign({}, snap.pricing, {waste_mode: wasteMode}), accOriginChoice, optionalAccChosen, (colorName !== NO_COLOR ? colorName : ""), TFW, TFH, TFN);
+    // الهالك الفعلي: بيتحسب في الخلفية ويتضاف على السعر من غير سطر ظاهر
+    const wasteExtra = wasteMode === "actual" ? actualWasteSell([{d, qty, secName}], snap) : 0;
     let html = "";
     html += '<div class="result-line"><span>نوع الوحدة</span><b>' + itemKind + '</b></div>';
     html += '<div class="result-line"><span>عود الحلق (عرض × ارتفاع)</span><b>' + fmt(d.FW) + ' × ' + fmt(d.FH) + ' سم</b></div>';
@@ -2360,7 +2481,7 @@ document.getElementById("calcBtn").addEventListener("click", () => {
       }
     }
     resultBody.innerHTML = html;
-    const totalForQty = d.sellingPrice * qty;
+    const totalForQty = d.sellingPrice * qty + wasteExtra;
     resultTotal.textContent = "السعر التقديري: " + fmtMoney(totalForQty) + " جنيه" + (qty > 1 ? " (لـ " + qty + ")" : "");
     // سطر الملخص اللي ظاهر دايمًا سواء الصندوق مقفول أو مفتوح: الوزن (أو الطول لو متر) الإجمالي + السعر
     const weightTxt = d.pricingMode === "meter"
@@ -2370,7 +2491,7 @@ document.getElementById("calcBtn").addEventListener("click", () => {
     resultBody.classList.remove("open"); resultBody.classList.add("hidden");
     document.getElementById("resultSummaryArrow").textContent = "▼ كل التفاصيل";
     resultCard.classList.remove("hidden");
-    resultCard.dataset.calc = JSON.stringify({secName, W, H, TFW, TFH, TFN, qty, glassName, colorName: colorName === NO_COLOR ? "" : colorName, itemKind, price: totalForQty, unitPrice: d.sellingPrice,
+    resultCard.dataset.calc = JSON.stringify({secName, W, H, TFW, TFH, TFN, qty, glassName, colorName: colorName === NO_COLOR ? "" : colorName, itemKind, price: totalForQty, unitPrice: totalForQty / qty,
       pricingMode: d.pricingMode, totalKg: d.totalKg, totalM: d.totalM, accWeightKg: d.accWeightKg, totalWeightWithAcc: d.totalWeightWithAcc,
       extraItemsRows: d.extraItemsRows || [], accOrigins: Object.assign({}, accOriginChoice), optionalAccessories: optionalAccChosen});
     resultCard.scrollIntoView({behavior: "smooth"});
@@ -2413,7 +2534,7 @@ document.getElementById("addItemBtn").addEventListener("click", () => {
 });
 
 function renderCurrentItems() {
-  const items = getCurrentItems();
+  const items = repriceCurrentItems();
   const card = document.getElementById("currentItemsCard");
   const list = document.getElementById("currentItemsList");
   const countEl = document.getElementById("currentItemsCount");
@@ -2465,8 +2586,11 @@ document.getElementById("saveQueueBtn").addEventListener("click", () => {
     totalPrice: items.reduce((s, it) => s + toF(it.price), 0),
     custName: document.getElementById("custName").value.trim(),
     custPhone: phone,
-    notes: document.getElementById("notesInput").value.trim()
+    notes: document.getElementById("notesInput").value.trim(),
+    wasteMode: currentWasteMode()
   });
+  setWasteModeChoice("");   // الشغلانة الجاية تبدأ بالافتراضي من جديد
+  initWasteSelect();
   setQueue(q);
   setCurrentItems([]);
   renderCurrentItems();
@@ -2797,7 +2921,13 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) auto
 
 // بدء التشغيل
 showScreen();
+document.getElementById("wasteModeSelect").addEventListener("change", (e) => {
+  setWasteModeChoice(e.target.value);
+  renderCurrentItems();
+  if (!document.getElementById("resultCard").classList.contains("hidden")) document.getElementById("calcBtn").click();
+});
 fillDropdowns();
+initWasteSelect();
 renderQueue();
 renderCurrentItems();
 renderAdminQueue();

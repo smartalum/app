@@ -458,6 +458,15 @@ if (location.search.indexOf("debug=1") !== -1) {
       <div id="currentItemsList"></div>
       <div class="total-box" id="currentItemsTotal"></div>
 
+      <label>خصم بالجنيه (اختياري)</label>
+      <input id="discInput" type="number" inputmode="decimal" min="0" step="any" value="">
+
+      <label>مصاريف النقل بالجنيه (اختياري)</label>
+      <input id="transInput" type="number" inputmode="decimal" min="0" step="any" value="">
+
+      <label>مصاريف النقل على</label>
+      <select id="transOnSelect"><option value="على العميل">على العميل</option><option value="على الورشة">على الورشة</option></select>
+
       <label>اسم العميل (اختياري)</label>
       <input id="custName" type="text">
 
@@ -2308,7 +2317,8 @@ async function syncQueue() {
     return {
       items: its.map(x => ({sec_name: x.secName, W: x.W, H: x.H, TFW: x.TFW || 0, TFH: x.TFH || 0, TFN: (x.TFN === undefined || x.TFN === null) ? 1 : x.TFN, qty: x.qty, glass_name: x.glassName, item_kind: x.itemKind || "شباك", acc_origins: x.accOrigins || {}, color_name: x.colorName || "", optional_accessories: x.optionalAccessories || [], tfw_parts: x.tfwParts || [], tfh_parts: x.tfhParts || [], drawing: x.drawing || null})),
       c_name: it.custName, c_phone: it.custPhone,
-      waste_mode: it.wasteMode || undefined
+      waste_mode: it.wasteMode || undefined,
+      discount: toF(it.discount) || 0, transport: toF(it.transport) || 0, transport_on: it.transportOn || "على العميل"
     };
   };
   for (const it of q) {
@@ -2476,6 +2486,16 @@ function drawSchematicSVG(d, st, cw, ch) {
     rightW.forEach(p => { const px = Math.min(p * scale, (ox1 - ox0) - 15); fixedBox(ox1 - px, oy0, ox1, oy1, drNum(p) + "×" + drNum(midH) + " سم"); ox1 -= px + mt; });
     leftW.forEach(p => { const px = Math.min(p * scale, (ox1 - ox0) - 15); fixedBox(ox0, oy0, ox0 + px, oy1, drNum(p) + "×" + drNum(midH) + " سم"); ox0 += px + mt; });
   }
+  const hwHinge = (x, y, horiz) => {
+    const w = horiz ? 16 : 6, h = horiz ? 6 : 15;
+    rect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, {fill: "#374151", stroke: "#111827"});
+    if (horiz) line(x - w / 2 + 2, y, x + w / 2 - 2, y, {stroke: "#9ca3af"}); else line(x, y - h / 2 + 2, x, y + h / 2 - 2, {stroke: "#9ca3af"});
+  };
+  const hwHandle = (x, y, horiz) => {
+    const w = horiz ? 28 : 6, h = horiz ? 6 : 28;
+    rect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, {fill: "#d1d5db", stroke: "#374151"});
+    if (horiz) rect(x - w / 2 + 4, y - 1, x + w / 2 - 4, y + 1, {fill: "#6b7280", stroke: "none"}); else rect(x - 1, y - h / 2 + 4, x + 1, y + h / 2 - 4, {fill: "#6b7280", stroke: "none"});
+  };
   const gi = 10;
   const drawSash = (i, sx0, sx1) => {
     if (!(sx1 - sx0 > 2 * gi && oy1 - oy0 > 2 * gi)) return;
@@ -2489,22 +2509,21 @@ function drawSchematicSVG(d, st, cw, ch) {
       line(a, b, c, e, {stroke: symC, dash: "5 4"}); line(a, e, c, b, {stroke: symC, dash: "5 4"});
     } else if (st.shape === "tilt") {
       line(a, b, cx, e, {stroke: tri, w: 3}); line(c, b, cx, e, {stroke: tri, w: 3});
-      [a + (c - a) * 0.35, a + (c - a) * 0.65].forEach(xx => dot(xx, e - 6, 4, "#1f2937"));
-      dot(cx, b + 8, 4, "#ea580c");
+      [a + (c - a) * 0.2, a + (c - a) * 0.8].forEach(xx => hwHinge(xx, e + 5, true));
+      hwHandle(cx, b - 5, true);
     } else if (st.shape === "sliding") {
       const half = (c - a) * 0.3;
       const [p1, p2] = dirI === "right" ? [cx - half, cx + half] : [cx + half, cx - half];
       line(p1, cy, p2, cy, {stroke: symC, w: 2});
       const s = p2 > p1 ? 1 : -1;
       out.push('<polygon points="' + p2 + "," + cy + " " + (p2 - s * 11) + "," + (cy - 5) + " " + (p2 - s * 11) + "," + (cy + 5) + '" fill="' + symC + '"/>');
-      const hx = dirI === "right" ? c - 7 : a + 7;
-      rect(hx - 2.5, cy - 14, hx + 2.5, cy + 14, {fill: "#9ca3af", stroke: "#374151"});
+      hwHandle(dirI === "right" ? c + 5 : a - 5, cy, false);
     } else {
       const [hx, ox] = dirI === "right" ? [a, c] : [c, a];
       line(ox, b, hx, cy, {stroke: tri, w: 3}); line(ox, e, hx, cy, {stroke: tri, w: 3});
-      const sgn = hx === a ? 6 : -6;
-      [b + 6, e - 6].forEach(yy => dot(hx + sgn, yy, 4, "#1f2937"));
-      dot(ox + (ox === c ? -8 : 8), cy, 4, "#ea580c");
+      const hxc = hx === a ? hx - 5 : hx + 5;
+      ((e - b) > 150 ? [b + 14, cy, e - 14] : [b + 14, e - 14]).forEach(yy => hwHinge(hxc, yy, false));
+      hwHandle(ox === a ? ox + 5 : ox - 5, cy, false);
     }
     const nm = (st.shape === "fixed" ? "ثابت " : "ضلفة ") + (i + 1);
     text(cx, cy + 18, nm, {size: 9.5, fill: symC, base: "hanging"});
@@ -2791,8 +2810,22 @@ document.getElementById("calcBtn").addEventListener("click", () => {
         html += '<div class="result-line"><span>إجمالي الوزن (× ' + qty + ')</span><b>' + fmt(d.totalKg * qty) + ' كجم</b></div>';
       }
     }
-    resultBody.innerHTML = html;
     const totalForQty = d.sellingPrice * qty + wasteExtra;
+    {
+      // تفصيل مبسط للسعر للعميل: كل بند شامل الربح، والمجموع = السعر التقديري بالملّي (الباقي بيروح على بند الإكسسوارات والتشغيل)
+      const pk = 1 + toF(snap.profit_pct) / 100;
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const bTotal = r2(totalForQty);
+      const bAlu = r2(d.aluCost * pk * qty + wasteExtra);
+      const bGlass = glassName === NO_GLASS ? 0 : r2(d.glassCost * pk * qty);
+      const bAcc = r2(bTotal - bAlu - bGlass);
+      html += '<div class="result-line" style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:8px"><span><b>تفصيل السعر</b></span><b></b></div>';
+      html += '<div class="result-line"><span>قيمة الألومنيوم / القطاع</span><b>' + fmtMoney(bAlu) + ' ج</b></div>';
+      html += '<div class="result-line"><span>قيمة الزجاج</span><b>' + fmtMoney(bGlass) + ' ج</b></div>';
+      html += '<div class="result-line"><span>الإكسسوارات والتشغيل</span><b>' + fmtMoney(bAcc) + ' ج</b></div>';
+      html += '<div class="result-line"><span>الإجمالي</span><b>' + fmtMoney(bTotal) + ' ج</b></div>';
+    }
+    resultBody.innerHTML = html;
     resultTotal.textContent = "السعر التقديري: " + fmtMoney(totalForQty) + " جنيه" + (qty > 1 ? " (لـ " + qty + ")" : "");
     // سطر الملخص اللي ظاهر دايمًا سواء الصندوق مقفول أو مفتوح: الوزن (أو الطول لو متر) الإجمالي + السعر
     const weightTxt = d.pricingMode === "meter"
@@ -2877,8 +2910,30 @@ function renderCurrentItems() {
   let totalLine = items.length ? "إجمالي العرض: " + fmtMoney(total) + " جنيه" : "";
   if (totalKg > 0) totalLine += " - إجمالي الوزن: " + fmt(totalKg) + " كجم";
   if (totalM > 0) totalLine += " - إجمالي الطول: " + fmt(totalM) + " م";
+  if (items.length) {
+    const t = currentOrderTotals(total);
+    if (t.discount > 0 || t.transport > 0) {
+      totalLine += "\n";
+      if (t.discount > 0) totalLine += "الخصم: -" + fmtMoney(t.discount) + " ج  ";
+      if (t.transport > 0) totalLine += "النقل (" + t.transportOn + "): " + (t.transportOn === "على العميل" ? "+" : "") + fmtMoney(t.transport) + " ج  ";
+      totalLine += "\nالصافي للعميل: " + fmtMoney(t.grand) + " جنيه";
+    }
+  }
+  totalEl.style.whiteSpace = "pre-line";
   totalEl.textContent = totalLine;
 }
+function currentOrderTotals(subtotal) {
+  const discount = Math.min(Math.max(toF(document.getElementById("discInput").value), 0), subtotal);
+  const transport = Math.max(toF(document.getElementById("transInput").value), 0);
+  const transportOn = document.getElementById("transOnSelect").value === "على الورشة" ? "على الورشة" : "على العميل";
+  const grand = transportOn === "على الورشة" ? subtotal - discount : subtotal - discount + transport;
+  return {discount, transport, transportOn, grand};
+}
+["discInput", "transInput", "transOnSelect"].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener("input", () => renderCurrentItems());
+  el.addEventListener("change", () => renderCurrentItems());
+});
 
 function deleteCurrentItem(rowId) {
   setCurrentItems(getCurrentItems().filter(it => it.rowId !== rowId));
@@ -2891,12 +2946,14 @@ document.getElementById("saveQueueBtn").addEventListener("click", () => {
   if (!items.length) { alert("لسه مضفتش ولا وحدة (شباك/باب) للعرض ده."); return; }
   const phone = document.getElementById("custPhone").value.trim();
   if (!phone) { alert("لازم تكتب رقم تليفون العميل الأول (عشان نقدر نلاحظ لو فيه تكرار)."); return; }
+  const orderTot = currentOrderTotals(items.reduce((s, it) => s + toF(it.price), 0));
   const q = getQueue();
   q.push({
     id: Date.now(),
     time: new Date().toLocaleString("ar-EG"),
     items: items.map(it => ({secName: it.secName, W: it.W, H: it.H, TFW: it.TFW || 0, TFH: it.TFH || 0, TFN: (it.TFN === undefined || it.TFN === null) ? 1 : it.TFN, qty: it.qty, glassName: it.glassName, colorName: it.colorName || "", itemKind: it.itemKind || "شباك", price: it.price, unitPrice: it.unitPrice, accOrigins: it.accOrigins || {}, optionalAccessories: it.optionalAccessories || [], tfwParts: it.tfwParts || [], tfhParts: it.tfhParts || [], drawing: it.drawing || null})),
     totalPrice: items.reduce((s, it) => s + toF(it.price), 0),
+    discount: orderTot.discount, transport: orderTot.transport, transportOn: orderTot.transportOn,
     custName: document.getElementById("custName").value.trim(),
     custPhone: phone,
     notes: document.getElementById("notesInput").value.trim(),
@@ -2911,6 +2968,9 @@ document.getElementById("saveQueueBtn").addEventListener("click", () => {
   document.getElementById("custName").value = "";
   document.getElementById("custPhone").value = "";
   document.getElementById("notesInput").value = "";
+  ["discInput", "transInput"].forEach(id => { document.getElementById(id).value = ""; });
+  document.getElementById("transOnSelect").value = "على العميل";
+  renderCurrentItems();
   alert("اتحفظ عرض العميل في قائمة الانتظار ✅");
   syncQueue();
 });
@@ -2933,6 +2993,7 @@ function renderQueue() {
         <span class="price">${fmtMoney(total)} ج</span>
       </div>
       ${breakdown}
+      ${(toF(it.discount) > 0 || toF(it.transport) > 0) ? '<div class="muted">' + (toF(it.discount) > 0 ? 'خصم ' + fmtMoney(it.discount) + ' ج ' : '') + (toF(it.transport) > 0 ? '- نقل ' + fmtMoney(it.transport) + ' ج (' + (it.transportOn || 'على العميل') + ')' : '') + '</div>' : ''}
       ${it.custName || it.custPhone ? '<div class="muted">👤 ' + (it.custName || "") + ' ' + (it.custPhone || "") + '</div>' : ""}
       <div class="muted">${it.time}</div>
       <span class="tag">لسه محتاجة مزامنة</span>

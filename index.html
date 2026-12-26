@@ -2812,17 +2812,26 @@ document.getElementById("calcBtn").addEventListener("click", () => {
     }
     const totalForQty = d.sellingPrice * qty + wasteExtra;
     {
-      // تفصيل مبسط للسعر للعميل: كل بند شامل الربح، والمجموع = السعر التقديري بالملّي (الباقي بيروح على بند الإكسسوارات والتشغيل)
+      // تفصيل السعر: كل بند شامل الربح، والمجموع = السعر التقديري بالملّي (الفرق الصغير بيروح على التصنيع والتركيب)
       const pk = 1 + toF(snap.profit_pct) / 100;
       const r2 = (v) => Math.round(v * 100) / 100;
+      const meshRows = (d.accRows || []).filter(r => /سلك/.test(r.name || "") && toF(r.total) > 0);
+      const meshRaw = meshRows.reduce((t, r) => t + toF(r.total), 0);
       const bTotal = r2(totalForQty);
       const bAlu = r2(d.aluCost * pk * qty + wasteExtra);
       const bGlass = glassName === NO_GLASS ? 0 : r2(d.glassCost * pk * qty);
-      const bAcc = r2(bTotal - bAlu - bGlass);
-      html += '<div class="result-line" style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:8px"><span><b>تفصيل السعر</b></span><b></b></div>';
+      const bMesh = r2(meshRaw * pk * qty);
+      let bAcc = r2((toF(d.totalAcc) - meshRaw) * pk * qty);
+      let bFab = r2(bTotal - bAlu - bGlass - bMesh - bAcc);
+      if (bFab < 0) { bAcc = r2(bAcc + bFab); bFab = 0; }   // فرق تقريب سنت واحد بس
+      const showFab = fabVisible();
+      const meshNames = meshRows.map(r => r.name).join(" + ");
+      html += '<div class="result-line" style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:8px"><span><b>تفصيل السعر</b></span><button type="button" id="fabToggleBtn" title="إظهار/إخفاء التصنيع والتركيب" style="width:auto;margin:0;flex:none;background:#f3f4f6;border:none;border-radius:8px;padding:2px 12px;font-size:18px;line-height:20px;cursor:pointer;color:#6b7280">⋯</button></div>';
       html += '<div class="result-line"><span>قيمة الألومنيوم / القطاع</span><b>' + fmtMoney(bAlu) + ' ج</b></div>';
       html += '<div class="result-line"><span>قيمة الزجاج</span><b>' + fmtMoney(bGlass) + ' ج</b></div>';
-      html += '<div class="result-line"><span>الإكسسوارات والتشغيل</span><b>' + fmtMoney(bAcc) + ' ج</b></div>';
+      if (bMesh > 0) html += '<div class="result-line"><span>قيمة السلك (' + meshNames + ')</span><b>' + fmtMoney(bMesh) + ' ج</b></div>';
+      html += '<div class="result-line"><span>قيمة الإكسسوارات</span><b>' + fmtMoney(bAcc) + ' ج</b></div>';
+      html += '<div class="result-line" id="fabRow"' + (showFab ? '' : ' style="display:none"') + '><span>التصنيع والتركيب</span><b>' + fmtMoney(bFab) + ' ج</b></div>';
       html += '<div class="result-line"><span>الإجمالي</span><b>' + fmtMoney(bTotal) + ' ج</b></div>';
     }
     resultBody.innerHTML = html;
@@ -2922,6 +2931,14 @@ function renderCurrentItems() {
   totalEl.style.whiteSpace = "pre-line";
   totalEl.textContent = totalLine;
 }
+function fabVisible() { try { return localStorage.getItem("sac_show_fab") !== "0"; } catch (e) { return true; } }
+document.getElementById("resultBody").addEventListener("click", (ev) => {
+  if (!ev.target.closest || !ev.target.closest("#fabToggleBtn")) return;
+  const show = !fabVisible();
+  try { localStorage.setItem("sac_show_fab", show ? "1" : "0"); } catch (e) {}
+  const row = document.getElementById("fabRow");
+  if (row) row.style.display = show ? "" : "none";
+});
 function currentOrderTotals(subtotal) {
   const discount = Math.min(Math.max(toF(document.getElementById("discInput").value), 0), subtotal);
   const transport = Math.max(toF(document.getElementById("transInput").value), 0);

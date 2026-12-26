@@ -238,6 +238,23 @@ if (location.search.indexOf("debug=1") !== -1) {
   #accBulkModalOverlay.open { display: flex; }
   #accBulkModalSheet { background: #fff; width: 100%; max-width: 480px; border-radius: 18px 18px 0 0;
     padding: 16px 16px 20px; max-height: 85vh; overflow-y: auto; }
+
+  .dr-modal { position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 9999; display: none; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 8px; }
+  .dr-modal.open { display: flex; }
+  .dr-box { background: #fff; border-radius: 12px; width: 100%; max-width: 560px; padding: 10px; margin: 4px auto; }
+  .dr-head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; color: #1e3a8a; margin-bottom: 6px; }
+  .dr-head button { background: #4b5563; color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; font-weight: 700; }
+  .dr-svg { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; }
+  .dr-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 2px; }
+  .dr-row b { font-size: 13px; color: #111827; min-width: 74px; }
+  .dr-sw { display: flex; flex-direction: column; align-items: center; font-size: 10px; font-weight: 700; color: #374151; width: 54px; text-align: center; }
+  .dr-sw i { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #9ca3af; display: block; margin-bottom: 2px; }
+  .dr-sw { position: relative; }
+  .dr-x { position: absolute; top: -4px; right: 2px; background: #dc2626; color: #fff; border-radius: 50%; width: 16px; height: 16px; line-height: 16px; font-size: 9px; text-align: center; }
+  .dr-sw.sel i { border: 3px solid #2563eb; }
+  .dr-btn { width: auto; display: inline-block; border: 1px solid #9ca3af; background: #fff; color: #374151; border-radius: 8px; padding: 7px 12px; font-weight: 800; font-size: 13px; }
+  .dr-btn.sel { background: #dbeafe; color: #1e3a8a; border-color: #2563eb; }
+  .dr-done { width: 100%; margin-top: 10px; background: #16a34a; color: #fff; border: 0; border-radius: 10px; padding: 12px; font-weight: 800; font-size: 15px; }
 </style>
 </head>
 <body>
@@ -432,6 +449,7 @@ if (location.search.indexOf("debug=1") !== -1) {
       <div id="resultBody" class="hidden"></div>
       <div class="total-box" id="resultTotal"></div>
       <p class="muted">⚠️ تقدير تقريبي بأسعار آخر مزامنة، مش سعر نهائي. السعر الرسمي من البرنامج على الكمبيوتر.</p>
+      <button class="btn-main" id="drawPreviewBtn" style="background:#7c3aed;margin-bottom:8px;">🖼️ معاينة الرسمة</button>
       <button class="btn-green" id="addItemBtn">➕ ضيف الوحدة دي لعرض العميل</button>
     </div>
 
@@ -636,6 +654,12 @@ if (location.search.indexOf("debug=1") !== -1) {
   </div>
 </div>
 
+<div class="dr-modal" id="drModal"><div class="dr-box">
+  <div class="dr-head"><span>🖼️ معاينة الرسمة</span><button type="button" id="drCloseBtn">إغلاق ✕</button></div>
+  <div id="drSvgBox"></div>
+  <div id="drControls"></div>
+  <button type="button" class="dr-done" id="drDoneBtn">✔ اعتمد الرسمة وابعتها مع الطلب</button>
+</div></div>
 <script src="jsqr.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
@@ -2280,9 +2304,9 @@ async function syncQueue() {
   const remaining = [];
   const orderOf = (it) => {
     // عرض فيه كذا بند (الوضع الجديد) أو بند واحد قديم اتحفظ قبل التحديث ده - الاتنين بيتبعتوا بنفس الشكل
-    const its = it.items || [{secName: it.secName, W: it.W, H: it.H, TFW: it.TFW, TFH: it.TFH, TFN: it.TFN, qty: it.qty, glassName: it.glassName, itemKind: it.itemKind, accOrigins: it.accOrigins, colorName: it.colorName, optionalAccessories: it.optionalAccessories}];
+    const its = it.items || [{secName: it.secName, W: it.W, H: it.H, TFW: it.TFW, TFH: it.TFH, TFN: it.TFN, qty: it.qty, glassName: it.glassName, itemKind: it.itemKind, accOrigins: it.accOrigins, colorName: it.colorName, optionalAccessories: it.optionalAccessories, tfwParts: it.tfwParts, tfhParts: it.tfhParts, drawing: it.drawing}];
     return {
-      items: its.map(x => ({sec_name: x.secName, W: x.W, H: x.H, TFW: x.TFW || 0, TFH: x.TFH || 0, TFN: (x.TFN === undefined || x.TFN === null) ? 1 : x.TFN, qty: x.qty, glass_name: x.glassName, item_kind: x.itemKind || "شباك", acc_origins: x.accOrigins || {}, color_name: x.colorName || "", optional_accessories: x.optionalAccessories || []})),
+      items: its.map(x => ({sec_name: x.secName, W: x.W, H: x.H, TFW: x.TFW || 0, TFH: x.TFH || 0, TFN: (x.TFN === undefined || x.TFN === null) ? 1 : x.TFN, qty: x.qty, glass_name: x.glassName, item_kind: x.itemKind || "شباك", acc_origins: x.accOrigins || {}, color_name: x.colorName || "", optional_accessories: x.optionalAccessories || [], tfw_parts: x.tfwParts || [], tfh_parts: x.tfhParts || [], drawing: x.drawing || null})),
       c_name: it.custName, c_phone: it.custPhone,
       waste_mode: it.wasteMode || undefined
     };
@@ -2307,6 +2331,291 @@ document.getElementById("syncBtn").addEventListener("click", async () => {
       syncInfo.textContent = "اتبعت " + sentTotal + " للشيت" + (failedTotal ? (" (وفشل " + failedTotal + (errTxt ? ": " + errTxt : "") + ")") : "");
     }
   }
+});
+
+// ---------------------------------------------------------------
+// معاينة رسمة الشباك (نفس رسمة برنامج الكمبيوتر): ألوان القطاع والزجاج، نوع الفتح، الثوابت، التوزيع التبادلي
+// ---------------------------------------------------------------
+const DR_FRAME = [["white", "أبيض", "#f3f4f6"], ["anthracite", "أسود / أنثراسيت", "#3b4048"], ["beige", "شامبين / بيج", "#d9c9a8"], ["wood", "خشابي", "#8a5a2b"], ["gray", "رمادي", "#8a8f98"]];
+const DR_GLASS = [["blue", "شفاف أزرق", "#dff3fb"], ["brown", "عاكس بني", "#c8a98a"], ["frosted", "مصنفر", "#e6e9ec"], ["dark", "فاميه غامق", "#2f343b"]];
+const DR_SHAPES = [["sliding", "جرار"], ["hinge", "مفصلي"], ["tilt", "قلاب"], ["fixed", "ثابت"]];
+const LS_DR_PREFS = "sac_draw_prefs";
+const drSession = {state: null, chosen: false, data: null};
+
+const LS_DR_CUSTOM = "sac_draw_custom";
+function drCustom(kind) {
+  try { const o = JSON.parse(localStorage.getItem(LS_DR_CUSTOM) || "{}"); return Array.isArray(o[kind]) ? o[kind] : []; } catch (e) { return []; }
+}
+function drTable(kind) {
+  const base = kind === "frame" ? DR_FRAME : DR_GLASS;
+  return base.concat(drCustom(kind).map(c => ["hex:" + c.color + ":" + c.name, c.name, c.color, true]));
+}
+function drFind(kind, key) {
+  const mm = /^hex:(#[0-9a-fA-F]{6}):([^:]{0,20})$/.exec(String(key || ""));
+  if (mm) return [key, mm[2] || "لون مخصص", mm[1]];
+  const base = kind === "frame" ? DR_FRAME : DR_GLASS;
+  return base.find(x => x[0] === key) || (kind === "frame" ? DR_FRAME[1] : DR_GLASS[0]);
+}
+function drAddColor(kind) {
+  const nm = (prompt("اكتب اسم اللون:") || "").trim().replace(/:/g, " ").slice(0, 20);
+  if (!nm) return null;
+  const inp = document.createElement("input");
+  inp.type = "color"; inp.value = "#c9a227";
+  return new Promise(resolve => {
+    inp.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:-100px";
+    document.body.appendChild(inp);
+    let done = false;
+    const fin = (ok) => { if (done) return; done = true; const v = inp.value; inp.remove(); if (!ok) return resolve(null);
+      try { const o = JSON.parse(localStorage.getItem(LS_DR_CUSTOM) || "{}"); o[kind] = (o[kind] || []).concat([{name: nm, color: v.toLowerCase()}]); localStorage.setItem(LS_DR_CUSTOM, JSON.stringify(o)); } catch (e) {}
+      resolve("hex:" + v.toLowerCase() + ":" + nm); };
+    inp.addEventListener("change", () => fin(true));
+    inp.addEventListener("cancel", () => fin(false));
+    inp.click();
+  });
+}
+function drDelColor(kind, key) {
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_DR_CUSTOM) || "{}");
+    o[kind] = (o[kind] || []).filter(c => ("hex:" + c.color + ":" + c.name) !== key);
+    localStorage.setItem(LS_DR_CUSTOM, JSON.stringify(o));
+  } catch (e) {}
+}
+function drShade(hex, f) {
+  const c = hex.replace("#", "");
+  let [r, g, b] = [0, 2, 4].map(i => parseInt(c.substr(i, 2), 16));
+  if (f <= 1) { r = Math.floor(r * f); g = Math.floor(g * f); b = Math.floor(b * f); }
+  else { const t = f - 1; r = Math.floor(r + (255 - r) * t); g = Math.floor(g + (255 - g) * t); b = Math.floor(b + (255 - b) * t); }
+  const h = v => Math.min(v, 255).toString(16).padStart(2, "0");
+  return "#" + h(r) + h(g) + h(b);
+}
+function drLuma(hex) {
+  const c = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(c.substr(i, 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+function drNum(v) { return String(Math.round(toF(v) * 100) / 100); }
+function drParts(text) {
+  text = String(text == null ? "" : text).trim();
+  if (!text) return [];
+  if (/^[\d.+\s]+$/.test(text)) return text.split("+").map(p => parseFloat(p)).filter(n => !isNaN(n) && n > 0);
+  const n = parseFloat(text);
+  return (!isNaN(n) && n > 0) ? [n] : [];
+}
+function drDefaultState(secName) {
+  const snap = getSnapshot();
+  const sec = snap && snap.sections ? snap.sections[secName] : null;
+  const norm = String(secName || "");
+  const st = {h_side: "right", v_side: "top", shape: (norm.includes("مفصل") || norm.includes("فتح")) ? "hinge" : "sliding", dir: "right",
+              frame_color: "anthracite", glass_color: "blue", fixed_layout: "edges"};
+  const apply = (o) => {
+    if (!o || typeof o !== "object") return;
+    ["h_side", "v_side", "shape", "dir"].forEach(k => { if (["right", "left", "top", "bottom", "sliding", "hinge", "tilt", "fixed"].includes(o[k])) st[k] = o[k]; });
+    if (["edges", "alt"].includes(o.fixed_layout)) st.fixed_layout = o.fixed_layout;
+    if (drTable("frame").some(x => x[0] === o.frame_color)) st.frame_color = o.frame_color;
+    if (drTable("glass").some(x => x[0] === o.glass_color)) st.glass_color = o.glass_color;
+  };
+  if (sec && sec.drawing && sec.drawing.shape_manual) apply(sec.drawing); else if (sec && sec.drawing) { const o = Object.assign({}, sec.drawing); delete o.shape; apply(o); }
+  try { const pr = JSON.parse(localStorage.getItem(LS_DR_PREFS) || "null"); if (pr) apply({frame_color: pr.frame_color, glass_color: pr.glass_color}); } catch (e) {}
+  return st;
+}
+
+function drawSchematicSVG(d, st, cw, ch) {
+  const out = [];
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const rect = (x0, y0, x1, y1, o) => out.push('<rect x="' + Math.min(x0, x1) + '" y="' + Math.min(y0, y1) + '" width="' + Math.abs(x1 - x0) + '" height="' + Math.abs(y1 - y0) + '" fill="' + (o.fill || "none") + '" stroke="' + (o.stroke || "none") + '" stroke-width="' + (o.w || 1) + '"/>');
+  const line = (x0, y0, x1, y1, o) => out.push('<line x1="' + x0 + '" y1="' + y0 + '" x2="' + x1 + '" y2="' + y1 + '" stroke="' + o.stroke + '" stroke-width="' + (o.w || 1) + '"' + (o.dash ? ' stroke-dasharray="' + o.dash + '"' : "") + '/>');
+  const dot = (x, y, r, fill) => out.push('<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '"/>');
+  const text = (x, y, t, o) => out.push('<text x="' + x + '" y="' + y + '" font-size="' + (o.size || 11) + '" font-weight="' + (o.bold ? 700 : 400) + '" fill="' + (o.fill || "#111") + '" text-anchor="' + (o.anchor || "middle") + '" dominant-baseline="' + (o.base || "middle") + '" direction="rtl" style="unicode-bidi:plaintext" font-family="Arial,Tahoma,sans-serif">' + esc(t) + '</text>');
+  const W = toF(d.W), H = toF(d.H);
+  if (W <= 0 || H <= 0) { text(cw / 2, ch / 2, "مقاسات غير صحيحة", {size: 13, fill: "#b91c1c"}); return out.join(""); }
+  const TFW = toF(d.TFW), TFH = toF(d.TFH);
+  const ns = Math.max(parseInt(d.numPanes) || 1, 1);
+  const pl = 30, pr = 85, pt = 50, pb = 56;
+  const scale = Math.min((cw - pl - pr) / W, (ch - pt - pb) / H);
+  const dw = W * scale, dh = H * scale;
+  const x0 = pl + (cw - pl - pr - dw) / 2, y0 = pt + (ch - pt - pb - dh) / 2, x1 = x0 + dw, y1 = y0 + dh;
+  const frameC = drFind("frame", st.frame_color)[2];
+  const glassC = drFind("glass", st.glass_color)[2];
+  const frameEdge = drShade(frameC, 0.55), frameHi = drShade(frameC, 0.78);
+  const symC = drLuma(glassC) < 110 ? "#e5e7eb" : "#1e3a8a";
+  const tri = drLuma(glassC) < 110 ? "#f3f4f6" : "#374151";
+  rect(x0, y0, x1, y1, {fill: frameC, stroke: frameEdge, w: 3});
+  rect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, {stroke: frameHi});
+  const glare = (a, b, c, e) => {
+    const w = c - a, h = e - b; if (w < 30 || h < 30) return;
+    const k = Math.min(w, h);
+    line(a + 8, b + k * 0.55, a + k * 0.55, b + 8, {stroke: "#fff", w: 3});
+    line(a + 8, b + k * 0.80, a + k * 0.80, b + 8, {stroke: "#fff", w: 2});
+  };
+  const fixedBox = (a, b, c, e, sz) => {
+    rect(a, b, c, e, {fill: glassC, stroke: "#fff", w: 2});
+    glare(a + 4, b + 4, c - 4, e - 4);
+    const bw = Math.abs(c - a);
+    if (bw >= 70) { text((a + c) / 2, (b + e) / 2 - 6, "ثابت", {size: 12, bold: 1, fill: symC}); text((a + c) / 2, (b + e) / 2 + 8, sz, {size: 9.5, fill: symC}); }
+    else if (bw >= 34) text((a + c) / 2, (b + e) / 2, "ثابت", {size: 11, bold: 1, fill: symC});
+  };
+  let partsW = (d.tfwParts && d.tfwParts.length ? d.tfwParts : (TFW > 0 ? [TFW] : [])).map(toF);
+  let partsH = (d.tfhParts && d.tfhParts.length ? d.tfhParts : (TFH > 0 ? [TFH] : [])).map(toF);
+  let rightW, leftW, topH, botH;
+  if (partsW.length === 1) { rightW = st.h_side === "right" ? [partsW[0]] : []; leftW = st.h_side === "right" ? [] : [partsW[0]]; }
+  else { rightW = partsW.filter((_, i) => i % 2 === 0); leftW = partsW.filter((_, i) => i % 2 === 1); }
+  if (partsH.length === 1) { topH = st.v_side === "top" ? [partsH[0]] : []; botH = st.v_side === "top" ? [] : [partsH[0]]; }
+  else { topH = partsH.filter((_, i) => i % 2 === 0); botH = partsH.filter((_, i) => i % 2 === 1); }
+  const ft = 7, mt = 6;
+  let ox0 = x0 + ft, oy0 = y0 + ft, ox1 = x1 - ft, oy1 = y1 - ft;
+  topH.forEach(p => { const px = Math.min(p * scale, (oy1 - oy0) - 15); fixedBox(ox0, oy0, ox1, oy0 + px, drNum(W) + "×" + drNum(p) + " سم"); oy0 += px + mt; });
+  botH.forEach(p => { const px = Math.min(p * scale, (oy1 - oy0) - 15); fixedBox(ox0, oy1 - px, ox1, oy1, drNum(W) + "×" + drNum(p) + " سم"); oy1 -= px + mt; });
+  const sumH = topH.concat(botH).reduce((a, b) => a + b, 0);
+  const midH = Math.max(H - sumH, 0);
+  let altMode = false;
+  if (st.fixed_layout === "alt" && partsW.length) {
+    const fx = partsW.map(p => Math.min(p * scale, (ox1 - ox0) * 0.4));
+    if (((ox1 - ox0) - fx.reduce((a, b) => a + b, 0) - mt * (partsW.length + ns - 1)) / ns >= 40) altMode = true;
+  }
+  if (!altMode) {
+    rightW.forEach(p => { const px = Math.min(p * scale, (ox1 - ox0) - 15); fixedBox(ox1 - px, oy0, ox1, oy1, drNum(p) + "×" + drNum(midH) + " سم"); ox1 -= px + mt; });
+    leftW.forEach(p => { const px = Math.min(p * scale, (ox1 - ox0) - 15); fixedBox(ox0, oy0, ox0 + px, oy1, drNum(p) + "×" + drNum(midH) + " سم"); ox0 += px + mt; });
+  }
+  const gi = 10;
+  const drawSash = (i, sx0, sx1) => {
+    if (!(sx1 - sx0 > 2 * gi && oy1 - oy0 > 2 * gi)) return;
+    rect(sx0 + 4, oy0 + 4, sx1 - 4, oy1 - 4, {stroke: frameHi});
+    rect(sx0 + gi - 2, oy0 + gi - 2, sx1 - gi + 2, oy1 - gi + 2, {stroke: "#fff", w: 2});
+    rect(sx0 + gi, oy0 + gi, sx1 - gi, oy1 - gi, {fill: glassC, stroke: frameEdge, w: 2});
+    const a = sx0 + gi, b = oy0 + gi, c = sx1 - gi, e = oy1 - gi, cx = (a + c) / 2, cy = (b + e) / 2;
+    glare(a, b, c, e);
+    const dirI = i % 2 === 0 ? st.dir : (st.dir === "right" ? "left" : "right");
+    if (st.shape === "fixed") {
+      line(a, b, c, e, {stroke: symC, dash: "5 4"}); line(a, e, c, b, {stroke: symC, dash: "5 4"});
+    } else if (st.shape === "tilt") {
+      line(a, b, cx, e, {stroke: tri, w: 3}); line(c, b, cx, e, {stroke: tri, w: 3});
+      [a + (c - a) * 0.35, a + (c - a) * 0.65].forEach(xx => dot(xx, e - 6, 4, "#1f2937"));
+      dot(cx, b + 8, 4, "#ea580c");
+    } else if (st.shape === "sliding") {
+      const half = (c - a) * 0.3;
+      const [p1, p2] = dirI === "right" ? [cx - half, cx + half] : [cx + half, cx - half];
+      line(p1, cy, p2, cy, {stroke: symC, w: 2});
+      const s = p2 > p1 ? 1 : -1;
+      out.push('<polygon points="' + p2 + "," + cy + " " + (p2 - s * 11) + "," + (cy - 5) + " " + (p2 - s * 11) + "," + (cy + 5) + '" fill="' + symC + '"/>');
+      const hx = dirI === "right" ? c - 7 : a + 7;
+      rect(hx - 2.5, cy - 14, hx + 2.5, cy + 14, {fill: "#9ca3af", stroke: "#374151"});
+    } else {
+      const [hx, ox] = dirI === "right" ? [a, c] : [c, a];
+      line(ox, b, hx, cy, {stroke: tri, w: 3}); line(ox, e, hx, cy, {stroke: tri, w: 3});
+      const sgn = hx === a ? 6 : -6;
+      [b + 6, e - 6].forEach(yy => dot(hx + sgn, yy, 4, "#1f2937"));
+      dot(ox + (ox === c ? -8 : 8), cy, 4, "#ea580c");
+    }
+    const nm = (st.shape === "fixed" ? "ثابت " : "ضلفة ") + (i + 1);
+    text(cx, cy + 18, nm, {size: 9.5, fill: symC, base: "hanging"});
+    text(cx, cy + 30, drNum(d.SW) + "×" + drNum(d.SH) + " سم", {size: 9.5, fill: symC, base: "hanging"});
+  };
+  if (altMode) {
+    const seq = []; let si = 0, fi = 0, turn = partsW.length > ns ? "f" : "s";
+    while (si < ns || fi < partsW.length) {
+      if (turn === "s" && si < ns) seq.push(["s", si++]);
+      else if (turn === "f" && fi < partsW.length) seq.push(["f", fi++]);
+      else if (si < ns) seq.push(["s", si++]);
+      else seq.push(["f", fi++]);
+      turn = turn === "s" ? "f" : "s";
+    }
+    const fxPx = partsW.map(p => Math.min(p * scale, (ox1 - ox0) * 0.4));
+    const sashW = ((ox1 - ox0) - fxPx.reduce((a, b) => a + b, 0) - mt * (seq.length - 1)) / ns;
+    let xc = ox1;
+    seq.forEach(([k, idx]) => {
+      const w = k === "s" ? sashW : fxPx[idx];
+      if (k === "s") drawSash(idx, xc - w, xc); else fixedBox(xc - w, oy0, xc, oy1, drNum(partsW[idx]) + "×" + drNum(midH) + " سم");
+      xc -= w + mt;
+    });
+  } else {
+    const segW = (ox1 - ox0) / ns;
+    for (let i = 0; i < ns; i++) drawSash(i, ox0 + i * segW, ox0 + (i + 1) * segW);
+  }
+  const dimC = "#2563eb";
+  line(x0, y0 - 20, x1, y0 - 20, {stroke: dimC}); line(x0, y0 - 25, x0, y0 - 15, {stroke: dimC}); line(x1, y0 - 25, x1, y0 - 15, {stroke: dimC});
+  text((x0 + x1) / 2, y0 - 32, drNum(W) + " سم", {size: 12, bold: 1, fill: dimC});
+  line(x1 + 20, y0, x1 + 20, y1, {stroke: dimC}); line(x1 + 15, y0, x1 + 25, y0, {stroke: dimC}); line(x1 + 15, y1, x1 + 25, y1, {stroke: dimC});
+  text(x1 + 26, (y0 + y1) / 2, drNum(H) + " سم", {size: 12, bold: 1, fill: dimC, anchor: "end"});
+  const fn = drFind("frame", st.frame_color)[1], gn = drFind("glass", st.glass_color)[1];
+  const sn = (DR_SHAPES.find(x => x[0] === st.shape) || [0, ""])[1];
+  const notes = [];
+  if (TFW > 0) notes.push("ثابت (عرض) = " + partsW.map(drNum).join(" + ") + " سم");
+  if (TFH > 0) notes.push("ثابت (ارتفاع) = " + partsH.map(drNum).join(" + ") + " سم");
+  if (notes.length) text(cw / 2, y1 + 16, notes.join("   |   "), {size: 10.5, fill: "#4b5563"});
+  text(cw / 2, ch - 12, "لون القطاع: " + fn + "   |   الزجاج: " + gn + "   |   الفتح: " + sn + (partsW.length ? "   |   الثوابت: " + (altMode ? "تبادلي" : "أطراف") : ""), {size: 10.5, bold: 1, fill: "#374151"});
+  return '<svg class="dr-svg" viewBox="0 0 ' + cw + " " + ch + '" xmlns="http://www.w3.org/2000/svg">' + out.join("") + "</svg>";
+}
+
+function renderDrawModal() {
+  const d = drSession.data, st = drSession.state;
+  if (!d || !st) return;
+  document.getElementById("drSvgBox").innerHTML = drawSchematicSVG(d, st, 460, 290);
+  const sw = (title, kind, key) => '<div class="dr-row"><b>' + title + '</b>' + drTable(kind).map(x =>
+    '<div class="dr-sw' + (st[key] === x[0] ? " sel" : "") + '" data-k="' + key + '" data-v="' + x[0].replace(/"/g, "&quot;") + '"><i style="background:' + x[2] + '"></i>' + x[1] +
+    (x[3] ? '<span class="dr-x" data-del="' + kind + '" data-dv="' + x[0].replace(/"/g, "&quot;") + '">✕</span>' : "") + '</div>').join("") +
+    '<div class="dr-sw" data-add="' + kind + '" data-addkey="' + key + '"><i style="background:#fff;border-style:dashed;text-align:center;line-height:24px;font-size:18px">+</i>إضافة</div></div>';
+  let h = sw("لون القطاع:", "frame", "frame_color") + sw("لون الزجاج:", "glass", "glass_color");
+  h += '<div class="dr-row"><b>نوع الفتح:</b>' + DR_SHAPES.map(x => '<button type="button" class="dr-btn' + (st.shape === x[0] ? " sel" : "") + '" data-k="shape" data-v="' + x[0] + '">' + x[1] + "</button>").join("") + "</div>";
+  h += '<div class="dr-row"><button type="button" class="dr-btn" id="drDirBtn">اتجاه الفتح ⇄</button>';
+  if ((d.tfwParts && d.tfwParts.length) || toF(d.TFW) > 0) h += '<button type="button" class="dr-btn' + (st.fixed_layout === "alt" ? " sel" : "") + '" id="drLayBtn">توزيع الثوابت: ' + (st.fixed_layout === "alt" ? "تبادلي" : "أطراف") + " (دوس للتبديل)</button>";
+  h += "</div>";
+  const box = document.getElementById("drControls");
+  box.innerHTML = h;
+  box.querySelectorAll("[data-k]").forEach(el => el.addEventListener("click", () => {
+    st[el.dataset.k] = el.dataset.v; drSession.chosen = true; drSavePrefs(); renderDrawModal();
+  }));
+  box.querySelectorAll("[data-del]").forEach(el => el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!confirm("تمسح اللون ده من القايمة؟")) return;
+    const key = el.dataset.dv, kind = el.dataset.del;
+    drDelColor(kind, key);
+    const f = kind === "frame" ? "frame_color" : "glass_color";
+    if (st[f] === key) st[f] = kind === "frame" ? "anthracite" : "blue";
+    renderDrawModal();
+  }));
+  box.querySelectorAll("[data-add]").forEach(el => el.addEventListener("click", async () => {
+    const key = await drAddColor(el.dataset.add);
+    if (!key) return;
+    st[el.dataset.addkey] = key; drSession.chosen = true; drSavePrefs(); renderDrawModal();
+  }));
+  const db = document.getElementById("drDirBtn"); if (db) db.addEventListener("click", () => { st.dir = st.dir === "right" ? "left" : "right"; drSession.chosen = true; renderDrawModal(); });
+  const lb = document.getElementById("drLayBtn"); if (lb) lb.addEventListener("click", () => { st.fixed_layout = st.fixed_layout === "alt" ? "edges" : "alt"; drSession.chosen = true; renderDrawModal(); });
+}
+function drSavePrefs() {
+  try { localStorage.setItem(LS_DR_PREFS, JSON.stringify({frame_color: drSession.state.frame_color, glass_color: drSession.state.glass_color})); } catch (e) {}
+}
+function drCurrentDrawing() {
+  if (!drSession.chosen || !drSession.state) return null;
+  const o = Object.assign({}, drSession.state);
+  delete o.__sec;
+  return o;
+}
+function updateCalcDrawing() {
+  const rc = document.getElementById("resultCard");
+  try {
+    const calc = JSON.parse(rc.dataset.calc || "null");
+    if (!calc) return;
+    calc.drawing = drCurrentDrawing();
+    rc.dataset.calc = JSON.stringify(calc);
+  } catch (e) {}
+}
+document.getElementById("drawPreviewBtn").addEventListener("click", () => {
+  const rc = document.getElementById("resultCard");
+  let calc = null;
+  try { calc = JSON.parse(rc.dataset.calc || "null"); } catch (e) {}
+  if (!calc || !drSession.data) { alert("دوس 'احسب تقدير' الأول عشان تتحسب مقاسات الرسمة."); return; }
+  if (!drSession.state || drSession.state.__sec !== calc.secName) {
+    drSession.state = drDefaultState(calc.secName);
+    drSession.state.__sec = calc.secName;
+    if (calc.drawing) Object.assign(drSession.state, calc.drawing);
+  }
+  document.getElementById("drModal").classList.add("open");
+  renderDrawModal();
+});
+document.getElementById("drCloseBtn").addEventListener("click", () => document.getElementById("drModal").classList.remove("open"));
+document.getElementById("drDoneBtn").addEventListener("click", () => {
+  drSession.chosen = true; drSavePrefs(); updateCalcDrawing();
+  document.getElementById("drModal").classList.remove("open");
 });
 
 // ---------------------------------------------------------------
@@ -2432,6 +2741,8 @@ document.getElementById("calcBtn").addEventListener("click", () => {
   const H = toF(document.getElementById("hInput").value);
   const TFW = parseQuickSum(document.getElementById("tfwInput").value);
   const TFH = parseQuickSum(document.getElementById("tfhInput").value);
+  const tfwParts = TFW > 0 ? drParts(document.getElementById("tfwInput").value) : [];
+  const tfhParts = TFH > 0 ? drParts(document.getElementById("tfhInput").value) : [];
   let TFN = Math.max(1, toF(document.getElementById("tfnInput").value) || 1);
   if (TFW === 0 && TFH === 0) TFN = 0; // مفيش جزء ثابت خالص يبقى مفيش قواطع فاصلة
   const qty = Math.max(1, parseInt(document.getElementById("qtyInput").value) || 1);
@@ -2491,7 +2802,8 @@ document.getElementById("calcBtn").addEventListener("click", () => {
     resultBody.classList.remove("open"); resultBody.classList.add("hidden");
     document.getElementById("resultSummaryArrow").textContent = "▼ كل التفاصيل";
     resultCard.classList.remove("hidden");
-    resultCard.dataset.calc = JSON.stringify({secName, W, H, TFW, TFH, TFN, qty, glassName, colorName: colorName === NO_COLOR ? "" : colorName, itemKind, price: totalForQty, unitPrice: totalForQty / qty,
+    drSession.data = {W, H, TFW, TFH, numPanes: d.numPanes, SW: d.SW, SH: d.SH, tfwParts, tfhParts};
+    resultCard.dataset.calc = JSON.stringify({tfwParts, tfhParts, drawing: (drSession.state && drSession.state.__sec === secName) ? drCurrentDrawing() : null, secName, W, H, TFW, TFH, TFN, qty, glassName, colorName: colorName === NO_COLOR ? "" : colorName, itemKind, price: totalForQty, unitPrice: totalForQty / qty,
       pricingMode: d.pricingMode, totalKg: d.totalKg, totalM: d.totalM, accWeightKg: d.accWeightKg, totalWeightWithAcc: d.totalWeightWithAcc,
       extraItemsRows: d.extraItemsRows || [], accOrigins: Object.assign({}, accOriginChoice), optionalAccessories: optionalAccChosen});
     resultCard.scrollIntoView({behavior: "smooth"});
@@ -2522,6 +2834,7 @@ document.getElementById("addItemBtn").addEventListener("click", () => {
   if (!calc) return;
   const items = getCurrentItems();
   items.push(Object.assign({}, calc, {rowId: Date.now()}));
+  drSession.chosen = false; drSession.state = null;   // البند الجاي يبدأ برسمة جديدة
   setCurrentItems(items);
   renderCurrentItems();
   // نفضي المقاسات بس عشان يبقى سهل يضيف وحدة تانية لنفس العميل
@@ -2582,7 +2895,7 @@ document.getElementById("saveQueueBtn").addEventListener("click", () => {
   q.push({
     id: Date.now(),
     time: new Date().toLocaleString("ar-EG"),
-    items: items.map(it => ({secName: it.secName, W: it.W, H: it.H, TFW: it.TFW || 0, TFH: it.TFH || 0, TFN: (it.TFN === undefined || it.TFN === null) ? 1 : it.TFN, qty: it.qty, glassName: it.glassName, colorName: it.colorName || "", itemKind: it.itemKind || "شباك", price: it.price, unitPrice: it.unitPrice, accOrigins: it.accOrigins || {}, optionalAccessories: it.optionalAccessories || []})),
+    items: items.map(it => ({secName: it.secName, W: it.W, H: it.H, TFW: it.TFW || 0, TFH: it.TFH || 0, TFN: (it.TFN === undefined || it.TFN === null) ? 1 : it.TFN, qty: it.qty, glassName: it.glassName, colorName: it.colorName || "", itemKind: it.itemKind || "شباك", price: it.price, unitPrice: it.unitPrice, accOrigins: it.accOrigins || {}, optionalAccessories: it.optionalAccessories || [], tfwParts: it.tfwParts || [], tfhParts: it.tfhParts || [], drawing: it.drawing || null})),
     totalPrice: items.reduce((s, it) => s + toF(it.price), 0),
     custName: document.getElementById("custName").value.trim(),
     custPhone: phone,

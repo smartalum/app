@@ -2829,7 +2829,17 @@ document.getElementById("calcBtn").addEventListener("click", () => {
       html += '<div class="result-line" style="margin-top:8px;border-top:1px dashed #d1d5db;padding-top:8px"><span><b>تفصيل السعر</b></span><button type="button" id="fabToggleBtn" title="إظهار/إخفاء التصنيع والتركيب" style="width:auto;margin:0;flex:none;background:#f3f4f6;border:none;border-radius:8px;padding:2px 12px;font-size:18px;line-height:20px;cursor:pointer;color:#6b7280">⋯</button></div>';
       html += '<div class="result-line"><span>قيمة الألومنيوم / القطاع</span><b>' + fmtMoney(bAlu) + ' ج</b></div>';
       html += '<div class="result-line"><span>قيمة الزجاج</span><b>' + fmtMoney(bGlass) + ' ج</b></div>';
-      if (bMesh > 0) html += '<div class="result-line"><span>قيمة السلك (' + meshNames + ')</span><b>' + fmtMoney(bMesh) + ' ج</b></div>';
+      if (bMesh > 0) {
+        // سطر واحد "السلك ومستلزماته"، بالضغط عليه بيظهر كل صنف بقيمته (آخر صنف بياخد فرق التقريب عشان المجموع يطلع مظبوط)
+        let left = bMesh;
+        const parts = meshRows.map((r, i) => {
+          const v = i === meshRows.length - 1 ? r2(left) : r2(toF(r.total) * pk * qty);
+          left -= v; return [r.name, v];
+        });
+        html += '<div class="result-line" id="meshHead" style="cursor:pointer"><span>قيمة السلك ومستلزماته <small style="color:#6b7280">▾</small></span><b>' + fmtMoney(bMesh) + ' ج</b></div>';
+        html += '<div id="meshDetail" style="display:none;background:#f9fafb;border-radius:8px;padding:2px 8px;margin:2px 0 4px">' +
+          parts.map(x => '<div class="result-line"><span style="font-size:13px;color:#4b5563">' + x[0] + '</span><b style="font-size:13px">' + fmtMoney(x[1]) + ' ج</b></div>').join("") + '</div>';
+      }
       html += '<div class="result-line"><span>قيمة الإكسسوارات</span><b>' + fmtMoney(bAcc) + ' ج</b></div>';
       html += '<div class="result-line" id="fabRow"' + (showFab ? '' : ' style="display:none"') + '><span>التصنيع والتركيب</span><b>' + fmtMoney(bFab) + ' ج</b></div>';
       html += '<div class="result-line"><span>الإجمالي</span><b>' + fmtMoney(bTotal) + ' ج</b></div>';
@@ -2933,6 +2943,11 @@ function renderCurrentItems() {
 }
 function fabVisible() { try { return localStorage.getItem("sac_show_fab") !== "0"; } catch (e) { return true; } }
 document.getElementById("resultBody").addEventListener("click", (ev) => {
+  if (ev.target.closest && ev.target.closest("#meshHead")) {
+    const md = document.getElementById("meshDetail");
+    if (md) md.style.display = md.style.display === "none" ? "block" : "none";
+    return;
+  }
   if (!ev.target.closest || !ev.target.closest("#fabToggleBtn")) return;
   const show = !fabVisible();
   try { localStorage.setItem("sac_show_fab", show ? "1" : "0"); } catch (e) {}

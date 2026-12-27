@@ -1158,6 +1158,11 @@ function optionalAccessoryNames(sec) {
   return names;
 }
 
+function rowUnitOf(r) {
+  let u = String(r.unit || "").trim();
+  if (!u) { const mm = String(r.name || "").match(/\(([^()]*)\)\s*$/); u = mm ? mm[1].trim() : ""; }
+  return u;
+}
 function effectiveAccessoryRows(sec, choice, optionalSelected) {
   // صف واحد بس لكل اسم صنف، زي effective_accessory_rows في البرنامج بالظبط
   const optSet = new Set(optionalSelected || []);
@@ -1174,6 +1179,11 @@ function effectiveAccessoryRows(sec, choice, optionalSelected) {
     const match = rows.find(r => (r.origin || "بدون تحديد") === chosen);
     result.push(match || rows[0]);
   });
+  // قاعدة السلك: سلك أساسي = اسمه فيه "سلك" ووحدته كجم/متر/متر مربع. من غيره، عجل وزوايا السلك (قطعة/طقم) بتتشال من السعر
+  const meshRows = result.filter(r => /سلك/.test(r.name || ""));
+  if (meshRows.length && !meshRows.some(r => ["كجم", "متر", "متر مربع"].indexOf(rowUnitOf(r)) >= 0)) {
+    return result.filter(r => !/سلك/.test(r.name || ""));
+  }
   return result;
 }
 

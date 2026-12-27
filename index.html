@@ -390,9 +390,9 @@ if (location.search.indexOf("debug=1") !== -1) {
         <input id="tfwInput" type="text" inputmode="decimal" placeholder="مثلاً 30+40">
         <label>إجمالي ارتفاع الثوابت العلوية/السفلية (سم)</label>
         <input id="tfhInput" type="text" inputmode="decimal" placeholder="مثلاً 20+20">
-        <label>عدد قواطع الارتفاع - الواقفة بالطول (TFN) (افتراضي 1)</label>
-        <input id="tfnInput" type="number" inputmode="numeric" value="1" min="1">
-        <label>عدد قواطع العرض - النايمة بالعرض (TFNW) (افتراضي 0)</label>
+        <label>عدد قواطع الارتفاع <small style="color:#6b7280;font-weight:normal">افتراضي = 0</small></label>
+        <input id="tfnInput" type="number" inputmode="numeric" value="0" min="0">
+        <label>عدد قواطع العرض <small style="color:#6b7280;font-weight:normal">افتراضي = 0</small></label>
         <input id="tfnwInput" type="number" inputmode="numeric" value="0" min="0">
       </div>
 
@@ -1194,9 +1194,9 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   TFW = TFW || 0; TFH = TFH || 0;
   TFNW = Math.max(0, Number(TFNW) || 0);
   window.__TFNW = TFNW;
-  TFN = (TFN === undefined || TFN === null) ? 1 : TFN;
+  TFN = (TFN === undefined || TFN === null) ? 0 : TFN;
   if (TFW === 0 && TFH === 0) TFN = 0; // مفيش جزء ثابت خالص يبقى مفيش قواطع فاصلة
-  else if (TFN <= 0) TFN = 1;
+  else if (TFN < 0) TFN = 0;
   const {SW, SH, FW, FH, DW, DH} = getDims(sec, W, H, TFW, TFH, TFN);
   const meshWf = sec.mesh_w_formula, meshHf = sec.mesh_h_formula;
   const hasMesh = !!(meshWf && meshWf.trim()) && !!(meshHf && meshHf.trim());
@@ -2782,7 +2782,7 @@ document.getElementById("calcBtn").addEventListener("click", () => {
   const TFH = parseQuickSum(document.getElementById("tfhInput").value);
   const tfwParts = TFW > 0 ? drParts(document.getElementById("tfwInput").value) : [];
   const tfhParts = TFH > 0 ? drParts(document.getElementById("tfhInput").value) : [];
-  let TFN = Math.max(1, toF(document.getElementById("tfnInput").value) || 1);
+  let TFN = Math.max(0, toF(document.getElementById("tfnInput").value) || 0);
   if (TFW === 0 && TFH === 0) TFN = 0; // مفيش جزء ثابت خالص يبقى مفيش قواطع فاصلة
   let TFNW = Math.max(0, Math.round(toF(document.getElementById("tfnwInput").value) || 0));
   if (TFW === 0 && TFH === 0) TFNW = 0;

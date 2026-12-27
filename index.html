@@ -390,8 +390,10 @@ if (location.search.indexOf("debug=1") !== -1) {
         <input id="tfwInput" type="text" inputmode="decimal" placeholder="مثلاً 30+40">
         <label>إجمالي ارتفاع الثوابت العلوية/السفلية (سم)</label>
         <input id="tfhInput" type="text" inputmode="decimal" placeholder="مثلاً 20+20">
-        <label>عدد القواطع الفاصلة (افتراضي 1)</label>
+        <label>عدد قواطع الارتفاع - الواقفة بالطول (TFN) (افتراضي 1)</label>
         <input id="tfnInput" type="number" inputmode="numeric" value="1" min="1">
+        <label>عدد قواطع العرض - النايمة بالعرض (TFNW) (افتراضي 0)</label>
+        <input id="tfnwInput" type="number" inputmode="numeric" value="0" min="0">
       </div>
 
       <div class="row2">
@@ -986,6 +988,7 @@ function safeEval(expr, vars) {
     round: (x, n) => { if (n === undefined) return Math.round(x); const f = Math.pow(10, n); return Math.round(x * f) / f; },
     max: Math.max, min: Math.min
   };
+  vars = Object.assign({TFNW: window.__TFNW || 0}, vars);
   const names = Object.keys(vars), values = names.map(k => vars[k]);
   const fnNames = Object.keys(funcs), fnVals = Object.values(funcs);
   try {
@@ -1187,8 +1190,10 @@ function effectiveAccessoryRows(sec, choice, optionalSelected) {
   return result;
 }
 
-function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOriginChoice, optionalSelected, colorName, TFW, TFH, TFN) {
+function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOriginChoice, optionalSelected, colorName, TFW, TFH, TFN, TFNW) {
   TFW = TFW || 0; TFH = TFH || 0;
+  TFNW = Math.max(0, Number(TFNW) || 0);
+  window.__TFNW = TFNW;
   TFN = (TFN === undefined || TFN === null) ? 1 : TFN;
   if (TFW === 0 && TFH === 0) TFN = 0; // مفيش جزء ثابت خالص يبقى مفيش قواطع فاصلة
   else if (TFN <= 0) TFN = 1;
@@ -1231,7 +1236,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   // كل بند وزنه بيتضاف على وزن القطاع الكلي وبيتسعّر بسعر الكيلو العادي زي باقي القطاع بالظبط (نفس البرنامج بالظبط)
   const extraItemsRows = [];
   if (sec.weight_items && sec.weight_items.length) {
-    const wiCtx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN, TFW, TFH, TFN};
+    const wiCtx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN, MSW: (meshW !== null && meshW !== undefined) ? meshW : SW, MSH: (meshH !== null && meshH !== undefined) ? meshH : SH, TFW, TFH, TFN};
     for (const wi of sec.weight_items) {
       try {
         const wiQty = calcQty(wi, wiCtx);
@@ -1247,7 +1252,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
     aluCost = frM * pricing.frame_price_m + saM * pricing.sash_price_m + dvM * pricing.div_price_m + knM * pricing.knife_price_m;
     // بنود متر إضافية (قطاعات معقدة متسعّرة بالمتر فيها أجزاء زيادة عن الحلق/الضلفة العادية)
     if (sec.meter_items && sec.meter_items.length) {
-      const miCtx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN, TFW, TFH, TFN};
+      const miCtx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN, MSW: (meshW !== null && meshW !== undefined) ? meshW : SW, MSH: (meshH !== null && meshH !== undefined) ? meshH : SH, TFW, TFH, TFN};
       for (const mi of sec.meter_items) {
         try {
           let miPrice = toF(mi.price);
@@ -1272,7 +1277,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   const wasteAmt = aluBase * wastePct / 100;
   aluCost = aluBase + wasteAmt;
 
-  const ctx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN, TFW, TFH, TFN};
+  const ctx = {W, H, SW, SH, FW, FH, DW, DH, GW, GH, GA: glassArea, NS: numPanes, KL, KN: knN, MSW: (meshW !== null && meshW !== undefined) ? meshW : SW, MSH: (meshH !== null && meshH !== undefined) ? meshH : SH, TFW, TFH, TFN};
   let totalAcc = 0;
   let accWeightKg = 0;
   const accRows = [];
@@ -1320,7 +1325,7 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   return {SW, SH, FW, FH, DW, DH, GW, GH, hasMesh, meshW, meshH, numPanes, frameCount, totalKg, totalM,
           aluCost, aluBase, wastePct, wasteAmt, glassArea, glassBaseCost, glassWastePct, glassWasteAmt, glassCost, accRows, totalAcc,
           accWeightKg, totalWeightWithAcc, extraItemsRows,
-          totalCost, sellingPrice, pricingMode: pricing.mode, dwN, dhN, knN, KL, TFW, TFH, TFN};
+          totalCost, sellingPrice, pricingMode: pricing.mode, dwN, dhN, knN, KL, TFW, TFH, TFN, TFNW};
 }
 
 // ---------------------------------------------------------------
@@ -2323,9 +2328,9 @@ async function syncQueue() {
   const remaining = [];
   const orderOf = (it) => {
     // عرض فيه كذا بند (الوضع الجديد) أو بند واحد قديم اتحفظ قبل التحديث ده - الاتنين بيتبعتوا بنفس الشكل
-    const its = it.items || [{secName: it.secName, W: it.W, H: it.H, TFW: it.TFW, TFH: it.TFH, TFN: it.TFN, qty: it.qty, glassName: it.glassName, itemKind: it.itemKind, accOrigins: it.accOrigins, colorName: it.colorName, optionalAccessories: it.optionalAccessories, tfwParts: it.tfwParts, tfhParts: it.tfhParts, drawing: it.drawing}];
+    const its = it.items || [{secName: it.secName, W: it.W, H: it.H, TFW: it.TFW, TFH: it.TFH, TFN: it.TFN, TFNW: it.TFNW, qty: it.qty, glassName: it.glassName, itemKind: it.itemKind, accOrigins: it.accOrigins, colorName: it.colorName, optionalAccessories: it.optionalAccessories, tfwParts: it.tfwParts, tfhParts: it.tfhParts, drawing: it.drawing}];
     return {
-      items: its.map(x => ({sec_name: x.secName, W: x.W, H: x.H, TFW: x.TFW || 0, TFH: x.TFH || 0, TFN: (x.TFN === undefined || x.TFN === null) ? 1 : x.TFN, qty: x.qty, glass_name: x.glassName, item_kind: x.itemKind || "شباك", acc_origins: x.accOrigins || {}, color_name: x.colorName || "", optional_accessories: x.optionalAccessories || [], tfw_parts: x.tfwParts || [], tfh_parts: x.tfhParts || [], drawing: x.drawing || null})),
+      items: its.map(x => ({sec_name: x.secName, W: x.W, H: x.H, TFW: x.TFW || 0, TFH: x.TFH || 0, TFN: (x.TFN === undefined || x.TFN === null) ? 1 : x.TFN, TFNW: x.TFNW || 0, qty: x.qty, glass_name: x.glassName, item_kind: x.itemKind || "شباك", acc_origins: x.accOrigins || {}, color_name: x.colorName || "", optional_accessories: x.optionalAccessories || [], tfw_parts: x.tfwParts || [], tfh_parts: x.tfhParts || [], drawing: x.drawing || null})),
       c_name: it.custName, c_phone: it.custPhone,
       waste_mode: it.wasteMode || undefined,
       discount: toF(it.discount) || 0, transport: toF(it.transport) || 0, transport_on: it.transportOn || "على العميل", by_role: getAuthRole()
@@ -2734,7 +2739,7 @@ function estimateForItem(it, snap, mode) {
   const colorRec = it.colorName ? (snap.section_colors || []).find(c => c.name === it.colorName) : null;
   const effPriceKg = (colorRec && toF(colorRec.price_kg) > 0) ? toF(colorRec.price_kg) : toF(snap.price_kg);
   return computeEstimate(sec, toF(it.W), toF(it.H), glassPrice, effPriceKg, toF(snap.profit_pct), Object.assign({}, snap.pricing, {waste_mode: mode}),
-                         it.accOrigins || {}, it.optionalAccessories || [], it.colorName || "", it.TFW || 0, it.TFH || 0, it.TFN);
+                         it.accOrigins || {}, it.optionalAccessories || [], it.colorName || "", it.TFW || 0, it.TFH || 0, it.TFN, it.TFNW || 0);
 }
 // بيعيد تسعير كل بنود الشغلانة الحالية بنظام الهالك المختار. الهالك الفعلي بيتوزّع على أسعار البنود (من غير سطر هالك ظاهر)
 function repriceCurrentItems() {
@@ -2774,6 +2779,8 @@ document.getElementById("calcBtn").addEventListener("click", () => {
   const tfhParts = TFH > 0 ? drParts(document.getElementById("tfhInput").value) : [];
   let TFN = Math.max(1, toF(document.getElementById("tfnInput").value) || 1);
   if (TFW === 0 && TFH === 0) TFN = 0; // مفيش جزء ثابت خالص يبقى مفيش قواطع فاصلة
+  let TFNW = Math.max(0, Math.round(toF(document.getElementById("tfnwInput").value) || 0));
+  if (TFW === 0 && TFH === 0) TFNW = 0;
   const qty = Math.max(1, parseInt(document.getElementById("qtyInput").value) || 1);
   const glassName = glassSelect.value;
   const itemKind = itemKindSelect.value || "شباك";
@@ -2785,7 +2792,7 @@ document.getElementById("calcBtn").addEventListener("click", () => {
   const optionalAccChosen = Object.keys(optionalAccSelected).filter(n => optionalAccSelected[n]);
   try {
     const wasteMode = currentWasteMode();
-    const d = computeEstimate(sec, W, H, glassPrice, effPriceKg, toF(snap.profit_pct), Object.assign({}, snap.pricing, {waste_mode: wasteMode}), accOriginChoice, optionalAccChosen, (colorName !== NO_COLOR ? colorName : ""), TFW, TFH, TFN);
+    const d = computeEstimate(sec, W, H, glassPrice, effPriceKg, toF(snap.profit_pct), Object.assign({}, snap.pricing, {waste_mode: wasteMode}), accOriginChoice, optionalAccChosen, (colorName !== NO_COLOR ? colorName : ""), TFW, TFH, TFN, TFNW);
     // الهالك الفعلي: بيتحسب في الخلفية ويتضاف على السعر من غير سطر ظاهر
     const wasteExtra = wasteMode === "actual" ? actualWasteSell([{d, qty, secName}], snap) : 0;
     let html = "";
@@ -2865,7 +2872,7 @@ document.getElementById("calcBtn").addEventListener("click", () => {
     document.getElementById("resultSummaryArrow").textContent = "▼ كل التفاصيل";
     resultCard.classList.remove("hidden");
     drSession.data = {W, H, TFW, TFH, numPanes: d.numPanes, SW: d.SW, SH: d.SH, tfwParts, tfhParts};
-    resultCard.dataset.calc = JSON.stringify({tfwParts, tfhParts, drawing: (drSession.state && drSession.state.__sec === secName) ? drCurrentDrawing() : null, secName, W, H, TFW, TFH, TFN, qty, glassName, colorName: colorName === NO_COLOR ? "" : colorName, itemKind, price: totalForQty, unitPrice: totalForQty / qty,
+    resultCard.dataset.calc = JSON.stringify({tfwParts, tfhParts, drawing: (drSession.state && drSession.state.__sec === secName) ? drCurrentDrawing() : null, secName, W, H, TFW, TFH, TFN, TFNW, qty, glassName, colorName: colorName === NO_COLOR ? "" : colorName, itemKind, price: totalForQty, unitPrice: totalForQty / qty,
       pricingMode: d.pricingMode, totalKg: d.totalKg, totalM: d.totalM, accWeightKg: d.accWeightKg, totalWeightWithAcc: d.totalWeightWithAcc,
       extraItemsRows: d.extraItemsRows || [], accOrigins: Object.assign({}, accOriginChoice), optionalAccessories: optionalAccChosen});
     resultCard.scrollIntoView({behavior: "smooth"});
@@ -2997,7 +3004,7 @@ document.getElementById("saveQueueBtn").addEventListener("click", () => {
   q.push({
     id: Date.now(),
     time: new Date().toLocaleString("ar-EG"),
-    items: items.map(it => ({secName: it.secName, W: it.W, H: it.H, TFW: it.TFW || 0, TFH: it.TFH || 0, TFN: (it.TFN === undefined || it.TFN === null) ? 1 : it.TFN, qty: it.qty, glassName: it.glassName, colorName: it.colorName || "", itemKind: it.itemKind || "شباك", price: it.price, unitPrice: it.unitPrice, accOrigins: it.accOrigins || {}, optionalAccessories: it.optionalAccessories || [], tfwParts: it.tfwParts || [], tfhParts: it.tfhParts || [], drawing: it.drawing || null})),
+    items: items.map(it => ({secName: it.secName, W: it.W, H: it.H, TFW: it.TFW || 0, TFH: it.TFH || 0, TFN: (it.TFN === undefined || it.TFN === null) ? 1 : it.TFN, TFNW: it.TFNW || 0, qty: it.qty, glassName: it.glassName, colorName: it.colorName || "", itemKind: it.itemKind || "شباك", price: it.price, unitPrice: it.unitPrice, accOrigins: it.accOrigins || {}, optionalAccessories: it.optionalAccessories || [], tfwParts: it.tfwParts || [], tfhParts: it.tfhParts || [], drawing: it.drawing || null})),
     totalPrice: items.reduce((s, it) => s + toF(it.price), 0),
     discount: orderTot.discount, transport: orderTot.transport, transportOn: orderTot.transportOn,
     custName: document.getElementById("custName").value.trim(),

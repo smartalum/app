@@ -2318,7 +2318,7 @@ async function syncQueue() {
       items: its.map(x => ({sec_name: x.secName, W: x.W, H: x.H, TFW: x.TFW || 0, TFH: x.TFH || 0, TFN: (x.TFN === undefined || x.TFN === null) ? 1 : x.TFN, qty: x.qty, glass_name: x.glassName, item_kind: x.itemKind || "شباك", acc_origins: x.accOrigins || {}, color_name: x.colorName || "", optional_accessories: x.optionalAccessories || [], tfw_parts: x.tfwParts || [], tfh_parts: x.tfhParts || [], drawing: x.drawing || null})),
       c_name: it.custName, c_phone: it.custPhone,
       waste_mode: it.wasteMode || undefined,
-      discount: toF(it.discount) || 0, transport: toF(it.transport) || 0, transport_on: it.transportOn || "على العميل"
+      discount: toF(it.discount) || 0, transport: toF(it.transport) || 0, transport_on: it.transportOn || "على العميل", by_role: getAuthRole()
     };
   };
   for (const it of q) {
@@ -2931,6 +2931,7 @@ function renderCurrentItems() {
   if (totalM > 0) totalLine += " - إجمالي الطول: " + fmt(totalM) + " م";
   if (items.length) {
     const t = currentOrderTotals(total);
+    if (t.capped) totalLine += "\n⚠️ الخصم اتقلل للحد المسموح للموظف (" + fmtMoney(t.capPct) + "%)";
     if (t.discount > 0 || t.transport > 0) {
       totalLine += "\n";
       if (t.discount > 0) totalLine += "الخصم: -" + fmtMoney(t.discount) + " ج  ";
@@ -2955,11 +2956,14 @@ document.getElementById("resultBody").addEventListener("click", (ev) => {
   if (row) row.style.display = show ? "" : "none";
 });
 function currentOrderTotals(subtotal) {
-  const discount = Math.min(Math.max(toF(document.getElementById("discInput").value), 0), subtotal);
+  let discount = Math.min(Math.max(toF(document.getElementById("discInput").value), 0), subtotal);
+  const capPct = getAuthRole() === "admin" ? 0 : toF(((getSnapshot() || {}).pricing || {}).employee_max_discount);
+  let capped = false;
+  if (capPct > 0 && discount > subtotal * capPct / 100 + 1e-9) { discount = Math.floor(subtotal * capPct) / 100; capped = true; }
   const transport = Math.max(toF(document.getElementById("transInput").value), 0);
   const transportOn = document.getElementById("transOnSelect").value === "على الورشة" ? "على الورشة" : "على العميل";
   const grand = transportOn === "على الورشة" ? subtotal - discount : subtotal - discount + transport;
-  return {discount, transport, transportOn, grand};
+  return {discount, transport, transportOn, grand, capped, capPct};
 }
 ["discInput", "transInput", "transOnSelect"].forEach(id => {
   const el = document.getElementById(id);

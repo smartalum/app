@@ -2565,6 +2565,10 @@ function drawSchematicSVG(d, st, cw, ch) {
     const segW = (ox1 - ox0) / ns;
     for (let i = 0; i < ns; i++) drawSash(i, ox0 + i * segW, ox0 + (i + 1) * segW);
   }
+  const nTfn = (TFW > 0 || TFH > 0) ? Math.round(toF(d.TFN)) : 0, nTfnw = (TFW > 0 || TFH > 0) ? Math.round(toF(d.TFNW)) : 0;
+  const extraV = Math.max(nTfn - partsW.length, 0), extraH = Math.max(nTfnw - partsH.length, 0);
+  for (let k = 1; k <= extraV; k++) { const xx = ox0 + (ox1 - ox0) * k / (extraV + 1); rect(xx - mt / 2, oy0, xx + mt / 2, oy1, {fill: frameC, stroke: frameEdge}); }
+  for (let k = 1; k <= extraH; k++) { const yy = oy0 + (oy1 - oy0) * k / (extraH + 1); rect(ox0, yy - mt / 2, ox1, yy + mt / 2, {fill: frameC, stroke: frameEdge}); }
   const dimC = "#2563eb";
   line(x0, y0 - 20, x1, y0 - 20, {stroke: dimC}); line(x0, y0 - 25, x0, y0 - 15, {stroke: dimC}); line(x1, y0 - 25, x1, y0 - 15, {stroke: dimC});
   text((x0 + x1) / 2, y0 - 32, drNum(W) + " سم", {size: 12, bold: 1, fill: dimC});
@@ -2575,6 +2579,7 @@ function drawSchematicSVG(d, st, cw, ch) {
   const notes = [];
   if (TFW > 0) notes.push("ثابت (عرض) = " + partsW.map(drNum).join(" + ") + " سم");
   if (TFH > 0) notes.push("ثابت (ارتفاع) = " + partsH.map(drNum).join(" + ") + " سم");
+  if (nTfn || nTfnw) notes.push("قواطع ارتفاع (TFN) = " + nTfn + "   -   قواطع عرض (TFNW) = " + nTfnw);
   if (notes.length) text(cw / 2, y1 + 16, notes.join("   |   "), {size: 10.5, fill: "#4b5563"});
   text(cw / 2, ch - 12, "لون القطاع: " + fn + "   |   الزجاج: " + gn + "   |   الفتح: " + sn + (partsW.length ? "   |   الثوابت: " + (altMode ? "تبادلي" : "أطراف") : ""), {size: 10.5, bold: 1, fill: "#374151"});
   return '<svg class="dr-svg" viewBox="0 0 ' + cw + " " + ch + '" xmlns="http://www.w3.org/2000/svg">' + out.join("") + "</svg>";
@@ -2871,7 +2876,7 @@ document.getElementById("calcBtn").addEventListener("click", () => {
     resultBody.classList.remove("open"); resultBody.classList.add("hidden");
     document.getElementById("resultSummaryArrow").textContent = "▼ كل التفاصيل";
     resultCard.classList.remove("hidden");
-    drSession.data = {W, H, TFW, TFH, numPanes: d.numPanes, SW: d.SW, SH: d.SH, tfwParts, tfhParts};
+    drSession.data = {W, H, TFW, TFH, TFN, TFNW, numPanes: d.numPanes, SW: d.SW, SH: d.SH, tfwParts, tfhParts};
     resultCard.dataset.calc = JSON.stringify({tfwParts, tfhParts, drawing: (drSession.state && drSession.state.__sec === secName) ? drCurrentDrawing() : null, secName, W, H, TFW, TFH, TFN, TFNW, qty, glassName, colorName: colorName === NO_COLOR ? "" : colorName, itemKind, price: totalForQty, unitPrice: totalForQty / qty,
       pricingMode: d.pricingMode, totalKg: d.totalKg, totalM: d.totalM, accWeightKg: d.accWeightKg, totalWeightWithAcc: d.totalWeightWithAcc,
       extraItemsRows: d.extraItemsRows || [], accOrigins: Object.assign({}, accOriginChoice), optionalAccessories: optionalAccChosen});

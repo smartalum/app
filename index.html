@@ -1008,11 +1008,24 @@ function formulaAlreadyDivided(formula, divisor) {
   return pattern.test(String(formula || ""));
 }
 
+function formulaIsJoker(formula) {
+  const terms = []; let depth = 0, cur = "";
+  for (const ch of String(formula)) {
+    if (ch === "(") depth++; else if (ch === ")") depth--;
+    if (ch === "+" && depth === 0) { terms.push(cur); cur = ""; } else cur += ch;
+  }
+  terms.push(cur);
+  if (terms.length < 2) return false;
+  return terms.some(t => !/\b(TFW|TFH)\b/.test(t));
+}
+
 function calcQty(item, ctx) {
   const formula = item.qty_formula || "";
   // بند معادلته فيها TFW أو TFH وقيمته صفر = الناتج صفر (نفس البرنامج على الكمبيوتر)
-  for (const tf of ["TFW", "TFH"]) {
-    if (new RegExp("\\b" + tf + "\\b").test(formula) && !toF(ctx[tf])) return 0;
+  if (!formulaIsJoker(formula)) {
+    for (const tf of ["TFW", "TFH"]) {
+      if (new RegExp("\\b" + tf + "\\b").test(formula) && !toF(ctx[tf])) return 0;
+    }
   }
   if (!("FA" in ctx) && /\bFA\b/.test(formula)) {
     ctx = Object.assign({}, ctx, {FA: toF(ctx.W) * toF(ctx.TFH) + toF(ctx.TFW) * (toF(ctx.H) - toF(ctx.TFH))});

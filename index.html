@@ -1324,7 +1324,14 @@ function computeEstimate(sec, W, H, glassPrice, priceKg, profitPct, opts, accOri
   const glassBilledArea = paneArea * numPanes;
   const glassBaseCost = glassBilledArea * glassPrice;
   const glassWasteAmt = glassBaseCost * glassWastePct / 100;
-  const glassCost = glassBaseCost + glassWasteAmt;
+  // زجاج الجزء الثابت (بمساحة الثابت كلها، بنفس سعر زجاج الضلف) - زي حساب الكمبيوتر بالظبط
+  let fixedGlassCost = 0;
+  if ((TFW > 0 || TFH > 0)) {
+    const fixedGlassArea = (W * TFH + TFW * (H - TFH)) / 10000;
+    const fixedBase = fixedGlassArea * glassPrice;
+    fixedGlassCost = fixedBase + fixedBase * glassWastePct / 100;
+  }
+  const glassCost = glassBaseCost + glassWasteAmt + fixedGlassCost;
   const totalCost = aluCost + glassCost + totalAcc;
   const winArea = (W / 100) * (H / 100);
   const laborQty = sec.labor_mode === "length" ? (frM + saM + dvM + knM) : winArea;
